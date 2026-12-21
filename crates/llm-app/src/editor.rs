@@ -1,9 +1,15 @@
+use crate::model_picker::{Model, items};
 use gpui::{prelude::*, *};
+use gpui_kit::component::{
+    IndexPath,
+    select::{Select, SelectEvent, SelectState},
+};
 use llm_core::profile::{Profile, discover};
 
 struct Editor {
     profile: Profile,
     models: Vec<String>,
+    picker: Entity<SelectState<Vec<Model>>>,
     focus: FocusHandle,
     editing: bool,
     replace: bool,
@@ -11,61 +17,84 @@ struct Editor {
 }
 
 pub fn run() {
-    gpui_platform::application().run(|cx| {
-        cx.on_window_closed(|cx, _| cx.quit()).detach();
-        let bounds = Bounds::centered(None, size(px(720.), px(510.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_background: if cfg!(target_os = "macos") {
-                    WindowBackgroundAppearance::Blurred
-                } else if cfg!(target_os = "windows") {
-                    WindowBackgroundAppearance::MicaBackdrop
-                } else {
-                    WindowBackgroundAppearance::Opaque
+    gpui_platform::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            let bounds = Bounds::centered(None, size(px(720.), px(510.)), cx);
+            gpui_kit::open_window(
+                WindowOptions {
+                    window_background: if cfg!(target_os = "macos") {
+                        WindowBackgroundAppearance::Blurred
+                    } else if cfg!(target_os = "windows") {
+                        WindowBackgroundAppearance::MicaBackdrop
+                    } else {
+                        WindowBackgroundAppearance::Opaque
+                    },
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_min_size: Some(size(px(560.), px(450.))),
+                    ..Default::default()
                 },
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(560.), px(450.))),
-                ..Default::default()
-            },
-            |window, cx| {
-                window.set_window_title("mimiLLMConf");
-                cx.new(|cx| {
-                    cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+                cx,
+                |window, cx| {
+                    window.set_window_title("mimiLLMConf");
+                    cx.new(|cx| {
+                        cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+                            .detach();
+                        let focus = cx.focus_handle();
+                        focus.focus(window, cx);
+                        let mut models = discover();
+                        let mut status = String::new();
+                        let profile = Profile::load()
+                            .unwrap_or_else(|e| {
+                                status = format!("Cannot read profile: {e}");
+                                None
+                            })
+                            .unwrap_or_else(|| Profile {
+                                model: models.first().cloned().unwrap_or_default(),
+                                context: "8192".into(),
+                            });
+                        if !profile.model.is_empty() && !models.contains(&profile.model) {
+                            models.push(profile.model.clone());
+                        }
+                        let selected = models
+                            .iter()
+                            .position(|p| p == &profile.model)
+                            .map(IndexPath::new);
+                        let picker =
+                            cx.new(|cx| SelectState::new(items(&models), selected, window, cx));
+                        cx.subscribe(
+                            &picker,
+                            |this: &mut Editor, _, event: &SelectEvent<Vec<Model>>, cx| {
+                                if let SelectEvent::Confirm(Some(path)) = event {
+                                    this.profile.model = path.clone();
+                                    this.editing = false;
+                                    this.status.clear();
+                                    cx.notify();
+                                }
+                            },
+                        )
                         .detach();
-                    let focus = cx.focus_handle();
-                    focus.focus(window, cx);
-                    let mut models = discover();
-                    let mut status = String::new();
-                    let profile = Profile::load()
-                        .unwrap_or_else(|e| {
-                            status = format!("Cannot read profile: {e}");
-                            None
-                        })
-                        .unwrap_or_else(|| Profile {
-                            model: models.first().cloned().unwrap_or_default(),
-                            context: "8192".into(),
-                        });
-                    if !profile.model.is_empty() && !models.contains(&profile.model) {
-                        models.push(profile.model.clone());
-                    }
-                    Editor {
-                        profile,
-                        models,
-                        focus,
-                        editing: false,
-                        replace: false,
-                        status,
-                    }
-                })
-            },
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+                        Editor {
+                            picker,
+                            profile,
+                            models,
+                            focus,
+                            editing: false,
+                            replace: false,
+                            status,
+                        }
+                    })
+                },
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }
 
 impl Editor {
-    fn choose(&mut self, cx: &mut Context<Self>) {
+    fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editing = false;
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -73,9 +102,9 @@ impl Editor {
             multiple: false,
             prompt: Some("Choose GGUF".into()),
         });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let result = paths.await;
-            this.update(cx, |this, cx| {
+            this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(Ok(Some(paths))) => {
                         if let Some(path) = paths.first().and_then(|p| p.to_str()) {
@@ -83,6 +112,10 @@ impl Editor {
                                 this.models.push(path.into());
                             }
                             this.profile.model = path.into();
+                            this.picker.update(cx, |state, cx| {
+                                state.set_items(items(&this.models), window, cx);
+                                state.set_selected_value(&this.profile.model, window, cx);
+                            });
                             this.status.clear();
                         } else {
                             this.status = "Choose a UTF-8 path".into();
@@ -104,7 +137,7 @@ impl Editor {
             window.remove_window();
             return;
         }
-        if !self.editing {
+        if !self.editing || !self.focus.is_focused(window) {
             return;
         }
         let text = &mut self.profile.context;
@@ -169,7 +202,7 @@ impl Render for Editor {
         let separator = color(0x39394026, 0xffffff22);
         let accent = color(0x0066d6ff, 0x459fffff);
         let surface = color(0xffffffea, 0x343437ed);
-        let hover = color(0x007aff12, 0xffffff15);
+
         let row = || div().flex().items_center().gap_3();
         let card = || {
             div()
@@ -211,53 +244,22 @@ impl Render for Editor {
             .child(
                 pill("choose", "Choose GGUF…")
                     .hover(|s| s.bg(color(0xffffffff, 0x525255ff)))
-                    .on_click(cx.listener(|this, _, _, cx| this.choose(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
             );
-        let mut models = card().when(self.models.is_empty(), |s| {
-            s.p_4()
-                .text_color(secondary)
-                .child("Choose a local GGUF file to get started.")
-        });
-        for (i, path) in self.models.iter().enumerate() {
-            let name = std::path::Path::new(path)
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string();
-            let selected = path == &self.profile.model;
-            let mark = div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(19.))
-                .rounded_full()
-                .border_1()
-                .border_color(secondary)
-                .text_color(rgb(0xffffff))
-                .when(selected, |s| {
-                    s.bg(rgb(0x007aff))
-                        .border_color(rgb(0x007aff))
-                        .font_weight(FontWeight::BOLD)
-                        .child("✓")
-                });
-            models = models.child(
-                row()
-                    .id(("model", i))
-                    .px_4()
-                    .py_2()
-                    .cursor_pointer()
-                    .when(i > 0, |s| s.border_t_1().border_color(separator))
-                    .hover(|s| s.bg(hover))
-                    .child(div().flex_1().truncate().child(name))
-                    .child(mark)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.profile.model = this.models[i].clone();
-                        this.status.clear();
-                        this.editing = false;
-                        cx.notify();
-                    })),
-            );
-        }
+        let models = card().child(
+            row()
+                .px_4()
+                .py_2()
+                .child(div().flex_1().child("Model"))
+                .child(
+                    div().w(px(340.)).child(
+                        Select::new(&self.picker)
+                            .accessibility_label("GGUF model")
+                            .placeholder("Choose a GGUF file…")
+                            .cleanable(false),
+                    ),
+                ),
+        );
         let context = row()
             .id("context")
             .justify_center()
@@ -358,14 +360,7 @@ impl Render for Editor {
                     .flex_col()
                     .gap_4()
                     .child(header)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .child(section("Model"))
-                            .child(models),
-                    )
+                    .child(models)
                     .child(settings)
                     .child(
                         div()

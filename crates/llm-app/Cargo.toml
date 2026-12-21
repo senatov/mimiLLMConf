@@ -8,3 +8,4 @@ publish.workspace = true
 llm-core = { path = "../llm-core" }
 gpui = "0.3"
 gpui_platform = { version = "0.3", features = ["wayland", "x11", "font-kit", "runtime_shaders"] }
+gpui-kit = "=1.1.0"

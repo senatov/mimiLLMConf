@@ -29,8 +29,10 @@ cd mimiLLMConf
 cargo run --locked -p llm-app
 ```
 
-1. Select a model discovered in `~/.local/share/local-qwen/models` or click
-   **Choose GGUF…** to open a file from another folder.
+1. Open the **Model** dropdown to select a GGUF from
+   `~/.local/share/local-qwen/models` or click
+   **Choose GGUF…** to open a file from another folder. Matching filenames
+   appear with their full paths so you can distinguish them.
 2. Enter the context size in tokens and review the **llama-server preview**.
 3. Click **Save profile** to write `~/.mimi/mimiLLMConf/profile.plist`.
 
@@ -71,7 +73,9 @@ Install rustfmt and Clippy for local checks. The scripts below use Bash.
 | Package macOS | `Script/package.sh` |
 | GitHub dry run | `Script/github.sh` |
 
-The first build fetches GPUI and its platform dependencies.
+The first build fetches GPUI 0.3.0 and [GPUI Kit](https://github.com/longbridge/gpui-kit)
+1.1.0 (Apache-2.0). The model dropdown uses GPUI Component’s Select
+with bundled [Lucide icons](https://lucide.dev/license).
 The macOS bundle targets macOS 14.
 Debug and release bundles are under dist/debug and dist/release.
 

@@ -1,4 +1,5 @@
 mod editor;
+mod model_picker;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
