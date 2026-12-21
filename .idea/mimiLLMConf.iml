@@ -1,0 +1,10 @@
+<module type="EMPTY_MODULE" version="4">
+  <component name="NewModuleRootManager">
+    <content url="file://$MODULE_DIR$/..">
+      <excludeFolder url="file://$MODULE_DIR$/../target" />
+      <excludeFolder url="file://$MODULE_DIR$/../crates/llm-mac/target" />
+      <excludeFolder url="file://$MODULE_DIR$/../dist" />
+    </content>
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>

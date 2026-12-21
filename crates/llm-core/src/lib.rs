@@ -1,0 +1,50 @@
+//! Shared launch profile. Keep arguments separate from shell syntax.
+use std::path::Path;
+
+pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, &'static str> {
+    let path = Path::new(model);
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
+        || !path.is_file()
+    {
+        return Err("Select an existing GGUF file");
+    }
+    if !(512..=131072).contains(&context) {
+        return Err("Context must be between 512 and 131072 tokens");
+    }
+    Ok([
+        "--offline",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "18083",
+        "-m",
+        model,
+        "-c",
+        &context.to_string(),
+        "-np",
+        "1",
+        "--sleep-idle-seconds",
+        "60",
+    ]
+    .map(String::from)
+    .into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn validates_profile_and_keeps_paths_intact() {
+        let path = std::env::temp_dir().join(format!("mimi test {}.gguf", std::process::id()));
+        std::fs::File::create_new(&path).unwrap();
+        let name = path.to_str().unwrap();
+        let args = server_args(name, 8192).unwrap();
+        assert_eq!(args[5..9], ["-m", name, "-c", "8192"]);
+        assert!(server_args(name, 0).is_err());
+        assert!(server_args(name, 131073).is_err());
+        std::fs::remove_file(&path).unwrap();
+        assert!(server_args(name, 8192).is_err());
+    }
+}

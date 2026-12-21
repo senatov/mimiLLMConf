@@ -1,0 +1,13 @@
+target/
+.build/
+dist/
+.DS_Store
+*.gguf
+.env
+.idea/*
+!.idea/modules.xml
+!.idea/vcs.xml
+!.idea/mimiLLMConf.iml
+!.idea/externalDependencies.xml
+!.idea/misc.xml
+macos/Sources/Generated/

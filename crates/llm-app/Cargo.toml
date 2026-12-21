@@ -1,0 +1,8 @@
+[package]
+name = "llm-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+llm-core = { path = "../llm-core" }
