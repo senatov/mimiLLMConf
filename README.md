@@ -1,21 +1,65 @@
 # mimiLLMConf
 
-Local GGUF profile editor. The first macOS build discovers models in
-`~/.local/share/local-qwen/models`, accepts other GGUF paths, and saves one
-model and context size in an XML property list. The preview uses loopback
-port 18083. It does not start a server, change local-qwen, or load weights.
-File checks cover existence and extension only. Context limits are editor
-bounds and do not guarantee that a model fits in memory.
+Choose a local GGUF model, set the context size and preview the arguments
+for `llama-server` before loading the model into memory.
 
-## IntelliJ IDEA
+The **macOS editor** saves one profile. The **command-line tool** prints
+a preview on macOS, Linux and Windows. Both work without a running server
+and leave your existing `local-qwen` configuration untouched.
+
+[Quick start](#quick-start) · [Local files and logging](#local-files-and-logging) · [Build and test](https://github.com/senatov/mimiLLMConf/actions/workflows/ci.yml) · [Report an issue](https://github.com/senatov/mimiLLMConf/issues)
+
+## Quick start
+
+Install stable Rust with Cargo. For the native editor, use macOS 14 or
+later with Swift 6 and the macOS SDK from Apple developer tools.
+
+```sh
+git clone https://github.com/senatov/mimiLLMConf.git
+cd mimiLLMConf
+```
+
+### macOS editor
+
+```sh
+Script/run.sh
+```
+
+1. Select a model discovered in `~/.local/share/local-qwen/models` or click
+   **Choose GGUF…** to open a file from another folder.
+2. Enter the context size in tokens and review the **llama-server preview**.
+3. Click **Save profile** to write `~/.mimi/mimiLLMConf/profile.plist`.
+
+### Command-line preview
+
+Replace `example.gguf` with the path to an existing model. The context
+defaults to 8,192 tokens if you omit the last argument.
+
+```sh
+cargo run --locked -p llm-app -- "example.gguf" 8192
+```
+
+The CLI prints each argument separately so paths containing spaces stay intact.
+
+```text
+llama-server arguments: ["--offline", "--host", "127.0.0.1", "--port", "18083", "-m", "example.gguf", "-c", "8192", "-np", "1", "--sleep-idle-seconds", "60"]
+```
+
+The preview targets the loopback address `127.0.0.1:18083`. Neither tool
+starts a server or loads weights. Validation checks that the file exists,
+has a `.gguf` extension and the context is between 512 and 131,072 tokens.
+It cannot tell whether the model is valid or fits in memory.
+
+## Development
+
+### IntelliJ IDEA
 
 Open this directory. Enable Shell Script and the JetBrains Rust plugin for
 Cargo navigation. On macOS, run the Cargo target `llm-app` without arguments
 to build and open the AppKit editor via `Script/run.sh` from this checkout.
 Passing a GGUF path selects the CLI preview instead.
-Shell runs work independently of Rust IDE support. Install current stable
-Rust with Cargo, rustfmt and Clippy. On macOS use Swift 6 and the macOS SDK
-from Apple developer tools. Xcode project files are unnecessary.
+Shell runs work independently of Rust IDE support. Install rustfmt and Clippy
+for local checks. Xcode project files are unnecessary.
 
 | Script action | Terminal equivalent |
 | --- | --- |
@@ -55,7 +99,7 @@ while the first process owns the log lock.
 ## Layout
 
 - crates/llm-core owns validation and argument construction for all clients.
-- crates/llm-app is a portable CLI. Run `cargo run --locked -p llm-app -- "/path/to/model.gguf" 8192`.
+- crates/llm-app is a portable CLI.
 - crates/llm-mac is an independent Cargo workspace with UniFFI and a static library.
 - macos/Sources contains the Swift AppKit editor. The build invokes swiftc directly.
 
