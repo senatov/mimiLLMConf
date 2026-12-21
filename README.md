@@ -2,7 +2,7 @@
 
 Local GGUF profile editor. The first macOS build discovers models in
 `~/.local/share/local-qwen/models`, accepts other GGUF paths, and saves one
-model and context size in application preferences. The preview uses loopback
+model and context size in an XML property list. The preview uses loopback
 port 18083. It does not start a server, change local-qwen, or load weights.
 File checks cover existence and extension only. Context limits are editor
 bounds and do not guarantee that a model fits in memory.
@@ -28,6 +28,22 @@ from Apple developer tools. Xcode project files are unnecessary.
 The first build downloads UniFFI dependencies. Generated Swift bindings
 stay out of version control. The default macOS deployment target is 14.
 Debug and release bundles are under dist/debug and dist/release.
+
+## Local files and logging
+
+Application data lives under `~/.mimi/mimiLLMConf/`. The editor imports the
+previous macOS defaults if `profile.plist` is absent. Edit the UTF-8 XML
+with the editor closed. Both `model` and `context` are strings. Check with
+`plutil -lint ~/.mimi/mimiLLMConf/profile.plist`.
+
+Rust and AppKit share the Rust `log` facade and `flexi_logger` backend.
+On macOS, follow `tail -F ~/.mimi/mimiLLMConf/Logs/mimiLLMConf.log`
+or use the shortcut `/tmp/mimiLLMConf.log`. Both link to the current
+plain-text file `Logs/mimiLLMConf_rCURRENT.log`. The console uses stderr.
+The next launch archives the active log and retains ten previous sessions.
+Size rotation at 8 MiB keeps four numbered backups, the newest as text
+and three older ones as gzip. Concurrent launches fall back to stderr
+while the first process owns the log lock.
 
 ## Layout
 

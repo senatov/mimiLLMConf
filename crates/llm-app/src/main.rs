@@ -2,20 +2,25 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(target_os = "macos")]
+    if args.is_empty() {
+        return launch_editor();
+    }
+    llm_core::logging::initialize();
+    llm_core::log::info!("CLI preview started");
     let result = match args.as_slice() {
-        #[cfg(target_os = "macos")]
-        [] => return launch_editor(),
         [model] => llm_core::server_args(model, 8192),
         [model, size] => llm_core::server_args(model, size.parse().unwrap_or_default()),
         _ => Err("Usage: llm-app MODEL.gguf [CONTEXT]"),
     };
     match result {
         Ok(argv) => {
+            llm_core::log::info!("Preview ready");
             println!("llama-server arguments: {argv:?}");
             ExitCode::SUCCESS
         }
         Err(message) => {
-            eprintln!("{message}");
+            llm_core::log::error!("{message}");
             ExitCode::FAILURE
         }
     }

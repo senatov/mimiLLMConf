@@ -1,6 +1,10 @@
 import AppKit
 import UniformTypeIdentifiers
 
+private func report(level: EditorLevel, message: String, function: String = #function, line: UInt32 = #line) {
+    editorLog(level: level, message: "Editor.\(function):\(line) - \(message)")
+}
+
 @MainActor
 final class Editor: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 360),
@@ -8,7 +12,45 @@ final class Editor: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     let models = NSPopUpButton()
     let context = NSTextField(string: "8192")
     let output = NSTextField(wrappingLabelWithString: "")
-    let defaults = UserDefaults.standard
+    struct Profile: Codable {
+        let model: String
+        let context: String
+
+        func xml() throws -> Data {
+            let encoder = PropertyListEncoder()
+            encoder.outputFormat = .xml
+            return try encoder.encode(self)
+        }
+    }
+
+    let profileURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".mimi/mimiLLMConf/profile.plist")
+
+    func store(_ value: Profile) throws {
+        try FileManager.default.createDirectory(at: profileURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try value.xml().write(to: profileURL, options: .atomic)
+        report(level: .info, message: "Profile saved")
+    }
+
+    func restore() {
+        do {
+            let saved: Profile
+            if FileManager.default.fileExists(atPath: profileURL.path) {
+                saved = try PropertyListDecoder().decode(Profile.self, from: Data(contentsOf: profileURL))
+            } else {
+                let defaults = UserDefaults.standard
+                guard let path = defaults.string(forKey: "model") else { return }
+                saved = Profile(model: path, context: defaults.string(forKey: "context") ?? "8192")
+                try store(saved)
+            }
+            add(URL(fileURLWithPath: saved.model))
+            context.stringValue = saved.context
+            report(level: .info, message: "Profile restored")
+        } catch {
+            report(level: .error, message: "Cannot restore profile (code \((error as NSError).code))")
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
@@ -42,12 +84,16 @@ final class Editor: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         models.widthAnchor.constraint(equalToConstant: 440).isActive = true
         context.widthAnchor.constraint(equalToConstant: 110).isActive = true
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share/local-qwen/models")
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for url in files.sorted(by: { $0.path < $1.path }) where url.pathExtension.lowercased() == "gguf" {
-            add(url)
+        do {
+            let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            for url in files.sorted(by: { $0.path < $1.path }) where url.pathExtension.lowercased() == "gguf" {
+                add(url)
+            }
+            report(level: .debug, message: "Discovered \(models.numberOfItems) models")
+        } catch {
+            report(level: .warning, message: "Model scan failed (code \((error as NSError).code))")
         }
-        if let saved = defaults.string(forKey: "model") { add(URL(fileURLWithPath: saved)) }
-        context.stringValue = defaults.string(forKey: "context") ?? "8192"
+        restore()
         models.target = self
         models.action = #selector(refresh)
         context.delegate = self
@@ -87,11 +133,23 @@ final class Editor: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
 
     @objc func saveProfile() {
-        refresh()
-        guard profile.error.isEmpty else { return }
-        defaults.set(model, forKey: "model")
-        defaults.set(context.stringValue, forKey: "context")
-        output.stringValue += "\nSaved locally"
+        let result = profile
+        guard result.error.isEmpty else {
+            output.stringValue = result.error
+            report(level: .warning, message: result.error)
+            return
+        }
+        do {
+            try store(Profile(model: model, context: context.stringValue))
+            output.stringValue = result.arguments.joined(separator: " ") + "\nSaved locally"
+        } catch {
+            report(level: .error, message: "Profile save failed (code \((error as NSError).code))")
+            output.stringValue = error.localizedDescription
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        report(level: .info, message: "Editor closing")
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -100,9 +158,15 @@ final class Editor: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
 if CommandLine.arguments.contains("--self-test") {
     let result = preview(model: "", context: 8192)
     guard !result.error.isEmpty else { exit(1) }
-    print("Swift → UniFFI → Rust OK")
+    let sample = Editor.Profile(model: "A & B.gguf", context: "8192")
+    let data = try sample.xml()
+    let decoded = try PropertyListDecoder().decode(Editor.Profile.self, from: data)
+    guard data.starts(with: "<?xml".utf8), decoded.model == sample.model,
+          decoded.context == sample.context else { exit(1) }
+    print("Swift → UniFFI → Rust and XML profile OK")
     exit(0)
 }
+report(level: .info, message: "Editor starting")
 let app = NSApplication.shared
 let editor = Editor()
 app.delegate = editor

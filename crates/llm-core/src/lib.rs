@@ -1,4 +1,6 @@
 //! Shared launch profile. Keep arguments separate from shell syntax.
+pub mod logging;
+pub use log;
 use std::path::Path;
 
 pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, &'static str> {
