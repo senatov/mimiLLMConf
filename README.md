@@ -10,12 +10,14 @@ bounds and do not guarantee that a model fits in memory.
 ## IntelliJ IDEA
 
 Open this directory. Enable Shell Script and the JetBrains Rust plugin for
-Cargo navigation. Both Cargo manifests are listed in .idea/misc.xml.
+Cargo navigation. On macOS, run the Cargo target `llm-app` without arguments
+to build and open the AppKit editor via `Script/run.sh` from this checkout.
+Passing a GGUF path selects the CLI preview instead.
 Shell runs work independently of Rust IDE support. Install current stable
 Rust with Cargo, rustfmt and Clippy. On macOS use Swift 6 and the macOS SDK
 from Apple developer tools. Xcode project files are unnecessary.
 
-| Shared run configuration | Terminal equivalent |
+| Script action | Terminal equivalent |
 | --- | --- |
 | Run macOS | `Script/run.sh` |
 | Build | `Script/build.sh` |
