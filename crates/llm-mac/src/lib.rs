@@ -32,7 +32,7 @@ pub enum EditorLevel {
 #[uniffi::export]
 pub fn editor_log(level: EditorLevel, message: String) {
     use llm_core::log::{self, Level};
-    llm_core::logging::initialize();
+    llm_core::initialize();
     let level = match level {
         EditorLevel::Verbose => Level::Trace,
         EditorLevel::Debug => Level::Debug,

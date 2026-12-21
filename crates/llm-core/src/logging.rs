@@ -35,7 +35,7 @@ fn line(out: &mut dyn Write, now: &mut DeferredNow, r: &Record, console: bool) -
 }
 
 fn directory() -> Option<PathBuf> {
-    std::env::home_dir().map(|home| home.join(".mimi/mimiLLMConf/Logs"))
+    crate::storage::root().map(|root| root.join("Logs"))
 }
 
 fn archive(dir: &Path, name: &str, current: &Path) -> io::Result<()> {

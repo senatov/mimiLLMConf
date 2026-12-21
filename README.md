@@ -31,7 +31,14 @@ Debug and release bundles are under dist/debug and dist/release.
 
 ## Local files and logging
 
-Application data lives under `~/.mimi/mimiLLMConf/`. The editor imports the
+Application data lives under `~/.mimi/mimiLLMConf/`. Both the CLI and the editor
+create `db/` here on startup for future databases. No database engine or
+schema is required. Use `llm_core::storage::DatabaseRegistry::shared()` to
+create a typed `DatabaseHolder<T>` for a file name. Each holder owns its
+connection or pool only after a successful `get_or_open` call. No database
+files are created at startup.
+
+The editor imports the
 previous macOS defaults if `profile.plist` is absent. Edit the UTF-8 XML
 with the editor closed. Both `model` and `context` are strings. Check with
 `plutil -lint ~/.mimi/mimiLLMConf/profile.plist`.

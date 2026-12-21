@@ -6,7 +6,7 @@ fn main() -> ExitCode {
     if args.is_empty() {
         return launch_editor();
     }
-    llm_core::logging::initialize();
+    llm_core::initialize();
     llm_core::log::info!("CLI preview started");
     let result = match args.as_slice() {
         [model] => llm_core::server_args(model, 8192),

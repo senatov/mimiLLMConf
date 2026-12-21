@@ -1,5 +1,6 @@
 //! Shared launch profile. Keep arguments separate from shell syntax.
-pub mod logging;
+mod logging;
+pub mod storage;
 pub use log;
 use std::path::Path;
 
@@ -32,6 +33,17 @@ pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, &'static st
     ]
     .map(String::from)
     .into())
+}
+
+/// Shared startup for the CLI and repeated AppKit callbacks.
+pub fn initialize() {
+    static START: std::sync::Once = std::sync::Once::new();
+    START.call_once(|| {
+        logging::initialize();
+        if let Err(error) = storage::DatabaseRegistry::shared() {
+            log::warn!("Cannot prepare database directory: {error}");
+        }
+    });
 }
 
 #[cfg(test)]
