@@ -67,7 +67,8 @@ fn archive(dir: &Path, name: &str, current: &Path) -> io::Result<()> {
 }
 
 fn console() -> Logger {
-    Logger::try_with_str("trace")
+    // HTTP wire traces include local-qwen credentials, even when headers are redacted.
+    Logger::try_with_str("warn,llm_app=trace,llm_core=trace,ureq=off,ureq_proto=off")
         .expect("static log level")
         .format_for_stderr(|w, t, r| line(w, t, r, true))
 }
@@ -143,9 +144,20 @@ mod tests {
             .duplicate_to_stderr(Duplicate::None)
             .build()
             .unwrap();
+        for target in ["ureq_proto::util", "ureq::run"] {
+            assert!(
+                !logger.enabled(
+                    &log::Metadata::builder()
+                        .level(Level::Trace)
+                        .target(target)
+                        .build()
+                )
+            );
+        }
         for _ in 0..12 {
             logger.log(
                 &Record::builder()
+                    .target(module_path!())
                     .level(Level::Info)
                     .args(format_args!("rotation test message"))
                     .build(),

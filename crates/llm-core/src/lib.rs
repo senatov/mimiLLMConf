@@ -1,5 +1,6 @@
 //! Shared launch profile. Keep arguments separate from shell syntax.
 mod logging;
+pub mod monitor;
 pub mod profile;
 pub mod storage;
 pub use log;

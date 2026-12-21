@@ -1,7 +1,7 @@
 # mimiLLMConf
 
-Choose a local GGUF model, set the context size and preview the arguments
-for `llama-server` before loading the model into memory.
+Monitor local Qwen servers on macOS, browse GGUF files and preview
+`llama-server` arguments before loading a model into memory.
 
 One **Rust / GPUI editor** targets macOS, Windows 11 and Linux. It saves one profile. The **command-line tool** prints
 a preview on macOS, Linux and Windows. Both work without a running server
@@ -29,12 +29,37 @@ cd mimiLLMConf
 cargo run --locked -p llm-app
 ```
 
+#### Dashboard
+
+The sidebar opens on **Dashboard**. The app scans for GGUF files at startup
+and five seconds after each background check. It shows the file count,
+combined file size and total resident memory (RSS) of verified server processes.
+A dash indicates missing data.
+
+On macOS, monitoring recognizes the local `local-qwen` launchd jobs
+`local.senat.qwen.fast` (18081) and `local.senat.qwen.deep` (18082).
+The app matches the job PID to a loopback `llama-server` listener before
+using the local key in `~/.local/share/local-qwen/key` for `GET /props`.
+It checks the returned model path and reports sleep state, context and
+slots. Process CPU and RSS come from `ps`. Polling leaves sleeping models
+asleep. The app sends no prompts and starts or stops no servers.
+Windows and Linux support file inventory and profiles only.
+
+#### Models
+
+Open **Models** to see filenames, paths and sizes. Click a file row to
+select it or use the profile controls below.
+
 1. Open the **Model** dropdown to select a GGUF from
    `~/.local/share/local-qwen/models` or click
    **Choose GGUF…** to open a file from another folder. Matching filenames
    appear with their full paths so you can distinguish them.
 2. Enter the context size in tokens and review the **llama-server preview**.
 3. Click **Save profile** to write `~/.mimi/mimiLLMConf/profile.plist`.
+
+The preview on port 18083 is independent of the two running-service
+profiles. Saving does not reconfigure those services. Only the selected
+external path persists when you save the profile.
 
 ### Command-line preview
 
