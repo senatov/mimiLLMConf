@@ -16,6 +16,13 @@ pub fn run() {
         let bounds = Bounds::centered(None, size(px(720.), px(510.)), cx);
         cx.open_window(
             WindowOptions {
+                window_background: if cfg!(target_os = "macos") {
+                    WindowBackgroundAppearance::Blurred
+                } else if cfg!(target_os = "windows") {
+                    WindowBackgroundAppearance::MicaBackdrop
+                } else {
+                    WindowBackgroundAppearance::Opaque
+                },
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(560.), px(450.))),
                 ..Default::default()
@@ -23,6 +30,8 @@ pub fn run() {
             |window, cx| {
                 window.set_window_title("mimiLLMConf");
                 cx.new(|cx| {
+                    cx.observe_window_appearance(window, |_, _, cx| cx.notify())
+                        .detach();
                     let focus = cx.focus_handle();
                     focus.focus(window, cx);
                     let mut models = discover();
@@ -53,19 +62,6 @@ pub fn run() {
         .detach_and_log_err(cx);
         cx.activate(true);
     });
-}
-
-fn button(id: &'static str, label: &'static str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .bg(rgb(0x263953))
-        .text_color(rgb(0xf4f8ff))
-        .cursor_pointer()
-        .hover(|s| s.bg(rgb(0x385477)))
-        .when(!label.is_empty(), |s| s.child(label))
 }
 
 impl Editor {
@@ -143,51 +139,117 @@ impl Editor {
 }
 
 impl Render for Editor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let args = self.profile.arguments();
         let valid = args.is_ok();
         let preview = args
             .map(|args| {
-                format!(
-                    "llama-server {}",
-                    args.iter()
-                        .map(|arg| if arg.contains(' ') {
-                            format!("\"{arg}\"")
-                        } else {
-                            arg.clone()
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )
+                let mut text = String::from("llama-server");
+                for arg in args {
+                    text.push_str(match arg.as_str() {
+                        "-m" | "-c" => "\n  ",
+                        _ => " ",
+                    });
+                    if arg.contains(' ') {
+                        text.push_str(&format!("\"{arg}\""));
+                    } else {
+                        text.push_str(&arg);
+                    }
+                }
+                text
             })
             .unwrap_or_else(String::from);
-        let accent = rgb(0x67e3cc);
-        let muted = rgb(0xacc0da);
-        let row = || div().flex().gap_2().items_center();
-        let label = |s: &'static str| div().text_sm().text_color(muted).child(s);
-        let mut models = div().flex().flex_wrap().gap_2();
+        let dark = matches!(
+            window.appearance(),
+            WindowAppearance::Dark | WindowAppearance::VibrantDark
+        );
+        let color = |light, night| if dark { rgba(night) } else { rgba(light) };
+        let ink = color(0x1c1c1eff, 0xf5f5f7ff);
+        let secondary = color(0x595961ff, 0xbfbfc6ff);
+        let separator = color(0x39394026, 0xffffff22);
+        let accent = color(0x0066d6ff, 0x459fffff);
+        let surface = color(0xffffffea, 0x343437ed);
+        let hover = color(0x007aff12, 0xffffff15);
+        let row = || div().flex().items_center().gap_3();
+        let card = || {
+            div()
+                .rounded(px(15.))
+                .border_1()
+                .border_color(separator)
+                .bg(surface)
+                .overflow_hidden()
+        };
+        let section = |text: &'static str| {
+            div()
+                .pl_1()
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text)
+        };
+        let pill = |id: &'static str, title: &'static str| {
+            div()
+                .id(id)
+                .rounded_full()
+                .border_1()
+                .border_color(separator)
+                .bg(surface)
+                .shadow_sm()
+                .px_4()
+                .py_2()
+                .cursor_pointer()
+                .font_weight(FontWeight::MEDIUM)
+                .child(title)
+        };
+        let header = row()
+            .justify_between()
+            .child(
+                div()
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .child("Local model profile"),
+            )
+            .child(
+                pill("choose", "Choose GGUF…")
+                    .hover(|s| s.bg(color(0xffffffff, 0x525255ff)))
+                    .on_click(cx.listener(|this, _, _, cx| this.choose(cx))),
+            );
+        let mut models = card().when(self.models.is_empty(), |s| {
+            s.p_4()
+                .text_color(secondary)
+                .child("Choose a local GGUF file to get started.")
+        });
         for (i, path) in self.models.iter().enumerate() {
             let name = std::path::Path::new(path)
                 .file_name()
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_string();
+            let selected = path == &self.profile.model;
+            let mark = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(19.))
+                .rounded_full()
+                .border_1()
+                .border_color(secondary)
+                .text_color(rgb(0xffffff))
+                .when(selected, |s| {
+                    s.bg(rgb(0x007aff))
+                        .border_color(rgb(0x007aff))
+                        .font_weight(FontWeight::BOLD)
+                        .child("✓")
+                });
             models = models.child(
-                div()
+                row()
                     .id(("model", i))
-                    .px_3()
+                    .px_4()
                     .py_2()
-                    .rounded_md()
-                    .max_w_full()
-                    .truncate()
                     .cursor_pointer()
-                    .bg(if path == &self.profile.model {
-                        rgb(0x14554f)
-                    } else {
-                        rgb(0x21314a)
-                    })
-                    .hover(|s| s.bg(rgb(0x326474)))
-                    .child(name)
+                    .when(i > 0, |s| s.border_t_1().border_color(separator))
+                    .hover(|s| s.bg(hover))
+                    .child(div().flex_1().truncate().child(name))
+                    .child(mark)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.profile.model = this.models[i].clone();
                         this.status.clear();
@@ -196,90 +258,124 @@ impl Render for Editor {
                     })),
             );
         }
+        let context = row()
+            .id("context")
+            .justify_center()
+            .w(px(100.))
+            .py_1()
+            .bg(color(0x76768012, 0x00000033))
+            .rounded(px(8.))
+            .border_2()
+            .border_color(if self.editing { accent } else { separator })
+            .cursor_text()
+            .child(
+                div()
+                    .when(self.editing && self.replace, |s| {
+                        s.bg(color(0x007aff38, 0x007aff88))
+                    })
+                    .child(format!(
+                        "{}{}",
+                        self.profile.context,
+                        if self.editing && !self.replace {
+                            "│"
+                        } else {
+                            ""
+                        }
+                    )),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.focus.focus(window, cx);
+                this.editing = true;
+                this.replace = true;
+                cx.notify();
+            }));
+        let settings = card().child(
+            row()
+                .px_4()
+                .py_2()
+                .child(div().flex_1().child("Context size"))
+                .child(
+                    div()
+                        .text_color(secondary)
+                        .text_size(px(12.))
+                        .child("512 – 131,072 tokens"),
+                )
+                .child(context),
+        );
+        let output = card()
+            .px_4()
+            .py_3()
+            .text_size(px(13.))
+            .when(valid, |s| {
+                s.font_family(if cfg!(target_os = "macos") {
+                    "Menlo"
+                } else if cfg!(windows) {
+                    "Consolas"
+                } else {
+                    "monospace"
+                })
+            })
+            .when(!valid, |s| s.text_color(color(0xae4200ff, 0xffb56bff)))
+            .child(preview);
+        let save = pill("save", "Save profile")
+            .when(!valid, |s| s.cursor_default().text_color(secondary))
+            .when(valid, |s| {
+                s.bg(rgb(0x006fe6))
+                    .text_color(rgb(0xffffff))
+                    .hover(|s| s.bg(rgb(0x005ec9)))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.editing = false;
+                        this.status = match this.profile.save() {
+                            Ok(()) => "Profile saved".into(),
+                            Err(e) => e.to_string(),
+                        };
+                        cx.notify();
+                    }))
+            });
+        let footer = row()
+            .child(
+                div()
+                    .flex_1()
+                    .text_color(secondary)
+                    .child(self.status.clone()),
+            )
+            .child(save);
         div()
             .id("editor")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .size_full()
             .overflow_y_scroll()
-            .bg(rgb(0x101c2e))
-            .text_color(rgb(0xf3f7ff))
-            .text_sm()
+            .bg(color(0xf1f1f5dd, 0x1c1c1edb))
+            .text_color(ink)
+            .text_size(px(14.))
             .child(
                 div()
+                    .mx_auto()
+                    .max_w(px(800.))
                     .p_6()
                     .flex()
                     .flex_col()
                     .gap_4()
-                    .child(
-                        row()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_2xl()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Local model profile"),
-                            )
-                            .child(
-                                button("choose", "Choose GGUF…")
-                                    .on_click(cx.listener(|this, _, _, cx| this.choose(cx))),
-                            ),
-                    )
-                    .child(label("Model  /  GGUF"))
-                    .child(models)
-                    .child(
-                        row()
-                            .child(label("Context (tokens)"))
-                            .child(
-                                button("context", "")
-                                    .bg(if self.editing {
-                                        rgb(0x14625e)
-                                    } else {
-                                        rgb(0x263953)
-                                    })
-                                    .w(px(95.))
-                                    .child(format!(
-                                        "{}{}",
-                                        self.profile.context,
-                                        if self.editing && !self.replace {
-                                            "│"
-                                        } else {
-                                            ""
-                                        }
-                                    ))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.focus.focus(window, cx);
-                                        this.editing = true;
-                                        this.replace = true;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(label("512 – 131,072")),
-                    )
-                    .child(label("llama-server preview"))
+                    .child(header)
                     .child(
                         div()
-                            .p_4()
-                            .rounded_lg()
-                            .bg(rgb(0x091320))
-                            .text_color(if valid { accent } else { rgb(0xffcb93) })
-                            .child(preview),
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(section("Model"))
+                            .child(models),
                     )
+                    .child(settings)
                     .child(
-                        row()
-                            .justify_between()
-                            .child(div().flex_1().text_color(muted).child(self.status.clone()))
-                            .child(button("save", "Save profile").bg(rgb(0x117569)).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.editing = false;
-                                    this.status = match this.profile.save() {
-                                        Ok(()) => "Profile saved".into(),
-                                        Err(e) => e.to_string(),
-                                    };
-                                    cx.notify();
-                                }),
-                            )),
-                    ),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(section("llama-server preview"))
+                            .child(output),
+                    )
+                    .child(footer),
             )
     }
 }
