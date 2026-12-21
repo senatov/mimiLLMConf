@@ -1,12 +1,61 @@
+# Allow only source, project configuration and text documentation by default.
+# Add new source roots or formats explicitly. Never whitelist build output.
+*
+
+# Repository metadata and documentation
+!/.gitignore
+!/.gitattributes
+!/.editorconfig
+!/LICENSE
+!/*.md
+!/Docs/
+!/Docs/**/
+!/Docs/**/*.md
+!/.github/
+!/.github/**/
+!/.github/**/*.yml
+!/.github/**/*.yaml
+!/.github/**/*.md
+
+# Cargo workspace and pinned dependency versions for --locked builds
+!/Cargo.toml
+!/Cargo.lock
+!/rust-toolchain.toml
+!/rustfmt.toml
+!/clippy.toml
+!/.cargo/
+!/.cargo/config.toml
+!/crates/
+!/crates/*/
+!/crates/*/Cargo.toml
+!/crates/*/build.rs
+!/crates/*/src/
+!/crates/*/src/**/
+!/crates/*/src/**/*.rs
+!/crates/*/tests/
+!/crates/*/tests/**/
+!/crates/*/tests/**/*.rs
+
+# Build scripts and source bundle metadata
+!/Script/
+!/Script/*.sh
+!/macos/
+!/macos/Info.plist
+
+# Shared IntelliJ project settings only
+!/.idea/
+!/.idea/misc.xml
+!/.idea/modules.xml
+!/.idea/vcs.xml
+!/mimiLLMConf.iml
+!/.run/
+!/.run/*.run.xml
+
+# Keep generated trees excluded even inside allowed directories.
 target/
-.build/
 dist/
-.DS_Store
-*.gguf
-.env
-.idea/*
-!.idea/modules.xml
-!.idea/vcs.xml
-!.idea/mimiLLMConf.iml
-!.idea/externalDependencies.xml
-!.idea/misc.xml
+out/
+build/
+Generated/
+*.app/
+*.dSYM/
