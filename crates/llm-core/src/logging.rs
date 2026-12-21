@@ -1,4 +1,4 @@
-//! Shared process logger for AppKit and the portable CLI.
+//! Shared process logger for GPUI and the portable CLI.
 use flexi_logger::{
     Cleanup, Criterion, DeferredNow, Duplicate, FileSpec, Logger, LoggerHandle, Naming,
 };
@@ -76,7 +76,9 @@ fn files(dir: &Path, name: &str, limit: u64) -> Result<(Logger, File), Box<dyn s
     fs::create_dir_all(dir)?;
     let lock = File::options()
         .create(true)
-        .append(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
         .open(dir.join(format!("{name}.lock")))?;
     lock.try_lock()?;
     let spec = FileSpec::default()

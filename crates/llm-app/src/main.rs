@@ -1,12 +1,20 @@
+mod editor;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    #[cfg(target_os = "macos")]
-    if args.is_empty() {
-        return launch_editor();
-    }
     llm_core::initialize();
+    if args.is_empty() {
+        editor::run();
+        return ExitCode::SUCCESS;
+    }
+    if args == ["--self-test"] {
+        return if llm_core::server_args("", 8192).is_err() && llm_core::profile::self_test() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     llm_core::log::info!("CLI preview started");
     let result = match args.as_slice() {
         [model] => llm_core::server_args(model, 8192),
@@ -24,16 +32,4 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-#[cfg(target_os = "macos")]
-fn launch_editor() -> ExitCode {
-    use std::os::unix::process::CommandExt;
-    use std::process::Command;
-
-    // IntelliJ may start Cargo in the package directory instead of the workspace.
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Script/run.sh");
-    let error = Command::new(script).exec();
-    eprintln!("Cannot launch macOS editor via {script}: {error}");
-    ExitCode::FAILURE
 }

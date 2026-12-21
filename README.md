@@ -3,7 +3,7 @@
 Choose a local GGUF model, set the context size and preview the arguments
 for `llama-server` before loading the model into memory.
 
-The **macOS editor** saves one profile. The **command-line tool** prints
+One **Rust / GPUI editor** targets macOS, Windows 11 and Linux. It saves one profile. The **command-line tool** prints
 a preview on macOS, Linux and Windows. Both work without a running server
 and leave your existing `local-qwen` configuration untouched.
 
@@ -11,18 +11,22 @@ and leave your existing `local-qwen` configuration untouched.
 
 ## Quick start
 
-Install stable Rust with Cargo. For the native editor, use macOS 14 or
-later with Swift 6 and the macOS SDK from Apple developer tools.
+Install stable Rust with Cargo and the platform build tools.
+
+- macOS 14+ — Apple developer tools with the macOS SDK.
+- Windows 11 — MSVC Rust toolchain, Visual Studio C++ Build Tools and Windows SDK.
+- Linux — X11 or Wayland, a Vulkan driver and a desktop file portal.
+  See [CI](.github/workflows/ci.yml) for Ubuntu development packages.
 
 ```sh
 git clone https://github.com/senatov/mimiLLMConf.git
 cd mimiLLMConf
 ```
 
-### macOS editor
+### GPUI editor
 
 ```sh
-Script/run.sh
+cargo run --locked -p llm-app
 ```
 
 1. Select a model discovered in `~/.local/share/local-qwen/models` or click
@@ -55,11 +59,9 @@ It cannot tell whether the model is valid or fits in memory.
 ### IntelliJ IDEA
 
 Open this directory. Enable Shell Script and the JetBrains Rust plugin for
-Cargo navigation. On macOS, run the Cargo target `llm-app` without arguments
-to build and open the AppKit editor via `Script/run.sh` from this checkout.
-Passing a GGUF path selects the CLI preview instead.
-Shell runs work independently of Rust IDE support. Install rustfmt and Clippy
-for local checks. Xcode project files are unnecessary.
+Cargo navigation. Run the Cargo target `llm-app` without arguments
+to open the editor. Passing a GGUF path selects the CLI preview.
+Install rustfmt and Clippy for local checks. The scripts below use Bash.
 
 | Script action | Terminal equivalent |
 | --- | --- |
@@ -69,8 +71,8 @@ for local checks. Xcode project files are unnecessary.
 | Package macOS | `Script/package.sh` |
 | GitHub dry run | `Script/github.sh` |
 
-The first build downloads UniFFI dependencies. Generated Swift bindings
-stay out of version control. The default macOS deployment target is 14.
+The first build fetches GPUI and its platform dependencies.
+The macOS bundle targets macOS 14.
 Debug and release bundles are under dist/debug and dist/release.
 
 ## Local files and logging
@@ -87,7 +89,7 @@ previous macOS defaults if `profile.plist` is absent. Edit the UTF-8 XML
 with the editor closed. Both `model` and `context` are strings. Check with
 `plutil -lint ~/.mimi/mimiLLMConf/profile.plist`.
 
-Rust and AppKit share the Rust `log` facade and `flexi_logger` backend.
+The CLI and editor share the Rust `log` facade and `flexi_logger` backend.
 On macOS, follow `tail -F ~/.mimi/mimiLLMConf/Logs/mimiLLMConf.log`
 or use the shortcut `/tmp/mimiLLMConf.log`. Both link to the current
 plain-text file `Logs/mimiLLMConf_rCURRENT.log`. The console uses stderr.
@@ -98,14 +100,12 @@ while the first process owns the log lock.
 
 ## Layout
 
-- crates/llm-core owns validation and argument construction for all clients.
-- crates/llm-app is a portable CLI.
-- crates/llm-mac is an independent Cargo workspace with UniFFI and a static library.
-- macos/Sources contains the Swift AppKit editor. The build invokes swiftc directly.
+- `crates/llm-core` handles GGUF discovery, validation, server arguments,
+  XML profiles, storage and logging.
+- `crates/llm-app` contains the shared GPUI editor and CLI entry point.
+- `macos/Info.plist` provides bundle metadata for the Rust executable.
 
-Windows and Linux currently have the CLI only. A future GPUI frontend can
-consume llm-core without pulling in AppKit. Keep runtime management, model
-metadata and evaluation logic in Rust. Never commit model files or API keys.
+Keep model files and API keys out of version control.
 
 ## Distribution
 

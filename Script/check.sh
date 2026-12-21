@@ -7,9 +7,11 @@ check() {
   cargo clippy --locked --manifest-path "$1" --workspace --all-targets -- -D warnings
   cargo test --locked --manifest-path "$1" --workspace
 }
+if [[ $(uname) == Darwin ]]; then export MACOSX_DEPLOYMENT_TARGET=14.0; fi
 check Cargo.toml
+cargo build --locked --workspace
+cargo run --locked -p llm-app -- --self-test
 if [[ $(uname) == Darwin ]]; then
-  check crates/llm-mac/Cargo.toml
   Script/build.sh
   dist/debug/mimiLLMConf.app/Contents/MacOS/mimiLLMConf --self-test
 fi
