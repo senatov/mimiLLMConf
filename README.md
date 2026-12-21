@@ -3,6 +3,15 @@
 Monitor local Qwen servers on macOS, browse GGUF files and preview
 `llama-server` arguments before loading a model into memory.
 
+<table>
+  <tr>
+    <td><img src="Docs/1.png" alt="common View" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>common view</em></td>
+  </tr>
+</table>
+
 One **Rust / GPUI editor** targets macOS, Windows 11 and Linux. It saves one profile. The **command-line tool** prints
 a preview on macOS, Linux and Windows. Both work without a running server
 and leave your existing `local-qwen` configuration untouched.
