@@ -51,8 +51,7 @@ Open **Models** to see filenames, paths and sizes. Click a file row to
 select it or use the profile controls below.
 
 1. Open the **Model** dropdown to select a GGUF from
-   `~/.local/share/local-qwen/models` or click
-   **Choose GGUF…** to open a file from another folder. Matching filenames
+   `~/.local/share/local-qwen/models` or click **Choose GGUF…** to open a file from another folder. Matching filenames
    appear with their full paths so you can distinguish them.
 2. Enter the context size in tokens and review the **llama-server preview**.
 3. Click **Save profile** to write `~/.mimi/mimiLLMConf/profile.plist`.
@@ -90,13 +89,13 @@ Cargo navigation. Run the Cargo target `llm-app` without arguments
 to open the editor. Passing a GGUF path selects the CLI preview.
 Install rustfmt and Clippy for local checks. The scripts below use Bash.
 
-| Script action | Terminal equivalent |
-| --- | --- |
-| Run macOS | `Script/run.sh` |
-| Build | `Script/build.sh` |
-| Check | `Script/check.sh` |
-| Package macOS | `Script/package.sh` |
-| GitHub dry run | `Script/github.sh` |
+| Script action  | Terminal equivalent |
+|----------------|---------------------|
+| Run macOS      | `Script/run.sh`     |
+| Build          | `Script/build.sh`   |
+| Check          | `Script/check.sh`   |
+| Package macOS  | `Script/package.sh` |
+| GitHub dry run | `Script/github.sh`  |
 
 The first build fetches GPUI 0.3.0 and [GPUI Kit](https://github.com/longbridge/gpui-kit)
 1.1.0 (Apache-2.0). The model dropdown uses GPUI Component’s Select

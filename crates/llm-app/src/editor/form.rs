@@ -1,4 +1,5 @@
 use super::*;
+
 impl Editor {
     pub(super) fn form(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let args = self.profile.arguments();
@@ -25,7 +26,6 @@ impl Editor {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         );
         let color = |light, night| if dark { rgba(night) } else { rgba(light) };
-
         let secondary = color(0x595961ff, 0xbfbfc6ff);
         let separator = color(0x39394026, 0xffffff22);
         let accent = color(0x0066d6ff, 0x459fffff);
