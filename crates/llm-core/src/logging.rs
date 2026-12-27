@@ -1,6 +1,7 @@
 //! Shared process logger for GPUI and the portable CLI.
 use flexi_logger::{
     Cleanup, Criterion, DeferredNow, Duplicate, FileSpec, Logger, LoggerHandle, Naming,
+    filter::{LogLineFilter, LogLineWriter},
 };
 use log::{Level, Record};
 use std::{
@@ -66,10 +67,33 @@ fn archive(dir: &Path, name: &str, current: &Path) -> io::Result<()> {
     Ok(())
 }
 
+struct FontProbeFilter;
+
+impl LogLineFilter for FontProbeFilter {
+    fn write(
+        &self,
+        now: &mut DeferredNow,
+        record: &Record,
+        output: &dyn LogLineWriter,
+    ) -> io::Result<()> {
+        // GPUI Kit intentionally resolves this nonexistent family to find the fallback.
+        if record.level() == Level::Warn
+            && record.target() == "gpui::text_system"
+            && record.args().to_string().starts_with(
+                "failed to load font Font { family: \"gpui-kit-font-that-is-not-installed\",",
+            )
+        {
+            return Ok(());
+        }
+        output.write(now, record)
+    }
+}
+
 fn console() -> Logger {
     // HTTP wire traces include local-qwen credentials, even when headers are redacted.
     Logger::try_with_str("warn,llm_app=trace,llm_core=trace,ureq=off,ureq_proto=off")
         .expect("static log level")
+        .filter(Box::new(FontProbeFilter))
         .format_for_stderr(|w, t, r| line(w, t, r, true))
 }
 
