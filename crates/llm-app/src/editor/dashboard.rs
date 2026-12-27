@@ -3,6 +3,7 @@ use gpui_kit::component::{Disableable, button::Button};
 use llm_core::local_qwen::Preset;
 use llm_core::monitor::{Server, State};
 use std::path::Path;
+use theme::Theme;
 
 fn row() -> Div {
     div().flex().items_center().gap_3()
@@ -13,7 +14,7 @@ fn col() -> Div {
 fn icon(name: &str) -> Svg {
     svg()
         .path(format!("icons/{name}.svg"))
-        .size(px(18.))
+        .size(px(theme::ICON_SIZE))
         .flex_shrink_0()
 }
 fn bytes(n: u64) -> String {
@@ -25,167 +26,152 @@ fn bytes(n: u64) -> String {
 }
 fn label(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(13.))
+        .text_size(px(theme::FONT_SIZE_SM))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
 }
-#[derive(Clone, Copy)]
-struct Theme {
-    ink: Rgba,
-    muted: Rgba,
-    line: Rgba,
-    panel: Rgba,
-    base: Rgba,
-    rail: Rgba,
-    blue: Rgba,
-    highlight: Rgba,
+
+// UI building helpers that were previously methods on Theme
+
+fn card(t: &Theme) -> Div {
+    div()
+        .rounded(px(theme::CARD_RADIUS))
+        .border_1()
+        .border_color(t.line)
+        .bg(t.panel)
 }
-impl Theme {
-    fn new(window: &Window) -> Self {
-        let dark = matches!(
-            window.appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
-        let shade = |l, d| if dark { rgba(d) } else { rgba(l) };
-        Self {
-            ink: shade(0x1c1c1eff, 0xf5f5f7ff),
-            muted: shade(0x62626aff, 0xbfbfc6ff),
-            line: shade(0x39394020, 0xffffff22),
-            panel: shade(0xffffffff, 0x303033ff),
-            base: shade(0xf5f5f7ff, 0x1c1c1eff),
-            rail: shade(0xe4e9f1b5, 0x242530bb),
-            blue: shade(0x0065d6ff, 0x62acffff),
-            highlight: shade(0x007aff1c, 0x459fff33),
-        }
-    }
-    fn card(self) -> Div {
-        div()
-            .rounded(px(15.))
-            .border_1()
-            .border_color(self.line)
-            .bg(self.panel)
-    }
-    fn note(self, text: impl Into<SharedString>) -> Div {
-        div()
-            .text_size(px(12.))
-            .text_color(self.muted)
-            .child(text.into())
-    }
-    fn metric(self, name: &str, title: &'static str, value: String) -> Div {
-        self.card()
-            .flex_1()
-            .p_4()
-            .child(
-                row()
-                    .text_color(self.blue)
-                    .child(icon(name).text_color(self.blue))
-                    .child(self.note(title)),
-            )
-            .child(
-                div()
-                    .mt_2()
-                    .text_size(px(23.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(value),
-            )
-    }
-    fn server(self, s: &Server) -> Div {
-        let (state, tint) = match s.state {
-            State::Ready => ("Ready", 0x25b36c),
-            State::Sleeping => ("Sleeping", 0xf4a21a),
-            State::Stopped => ("Stopped", 0x92929b),
-            State::Loading => ("Loading", 0x378df7),
-            State::Unavailable => ("Unavailable", 0xe76552),
-            State::Unauthorized => ("Access denied", 0xe76552),
-            State::Mismatch => ("Model mismatch", 0xe76552),
-        };
-        let field = |key: &'static str, value: Option<String>| {
-            div().flex_1().child(self.note(key)).child(
-                div()
-                    .mt_1()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(value.unwrap_or_else(|| "—".into())),
-            )
-        };
-        let p = s.process.as_ref();
-        self.card()
-            .p_4()
-            .child(
-                row()
-                    .child(
-                        div()
-                            .rounded(px(10.))
-                            .p_2()
-                            .bg(self.highlight)
-                            .text_color(self.blue)
-                            .child(icon("box").text_color(self.blue)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(s.name))
-                            .child(
-                                self.note(format!(
-                                    "local-qwen {}   ·   127.0.0.1:{}",
-                                    s.role, s.port
-                                )),
+
+fn note(t: &Theme, text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(theme::FONT_SIZE_XS))
+        .text_color(t.muted)
+        .child(text.into())
+}
+
+fn metric(t: &Theme, name: &str, title: &'static str, value: String) -> Div {
+    card(t)
+        .flex_1()
+        .p_4()
+        .child(
+            row()
+                .text_color(t.blue)
+                .child(icon(name).text_color(t.blue))
+                .child(note(t, title)),
+        )
+        .child(
+            div()
+                .mt_2()
+                .text_size(px(theme::FONT_SIZE_METRIC))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(value),
+        )
+}
+
+fn server_card(t: &Theme, s: &Server) -> Div {
+    let state_label = match s.state {
+        State::Ready => "Ready",
+        State::Sleeping => "Sleeping",
+        State::Stopped => "Stopped",
+        State::Loading => "Loading",
+        State::Unavailable => "Unavailable",
+        State::Unauthorized => "Access denied",
+        State::Mismatch => "Model mismatch",
+    };
+    let tint = t.state_color(state_label);
+    let field = |key: &'static str, value: Option<String>| {
+        div().flex_1().child(note(t, key)).child(
+            div()
+                .mt_1()
+                .font_weight(FontWeight::MEDIUM)
+                .child(value.unwrap_or_else(|| "—".into())),
+        )
+    };
+    let p = s.process.as_ref();
+    card(t)
+        .p_4()
+        .child(
+            row()
+                .child(
+                    div()
+                        .rounded(px(10.))
+                        .p_2()
+                        .bg(t.highlight)
+                        .text_color(t.blue)
+                        .child(icon("box").text_color(t.blue)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(s.name))
+                        .child(note(
+                            t,
+                            format!(
+                                "local-qwen {}   ·   127.0.0.1:{}",
+                                s.role, s.port
                             ),
-                    )
-                    .child(
-                        row()
-                            .gap_2()
-                            .rounded_full()
-                            .px_3()
-                            .py_1()
-                            .bg(self.base)
-                            .child(div().size(px(8.)).rounded_full().bg(rgb(tint)))
-                            .child(label(state)),
-                    ),
-            )
-            .child(
-                row()
-                    .mt_3()
-                    .pt_3()
-                    .border_t_1()
-                    .border_color(self.line)
-                    .child(field("PID", p.map(|v| v.pid.to_string())))
-                    .child(field("Memory (RSS)", p.map(|v| bytes(v.rss))))
-                    .child(field("CPU", p.map(|v| format!("{:.1}%", v.cpu))))
-                    .child(field("Context", s.context.map(|v| v.to_string())))
-                    .child(field("Slots", s.slots.map(|v| v.to_string()))),
-            )
-    }
+                        )),
+                )
+                .child(
+                    row()
+                        .gap_2()
+                        .rounded_full()
+                        .px_3()
+                        .py_1()
+                        .bg(t.base)
+                        .child(div().size(px(theme::STATUS_DOT_SIZE)).rounded_full().bg(tint))
+                        .child(label(state_label)),
+                ),
+        )
+        .child(
+            row()
+                .mt_3()
+                .pt_3()
+                .border_t_1()
+                .border_color(t.line)
+                .child(field("PID", p.map(|v| v.pid.to_string())))
+                .child(field("Memory (RSS)", p.map(|v| bytes(v.rss))))
+                .child(field("CPU", p.map(|v| format!("{:.1}%", v.cpu))))
+                .child(field("Context", s.context.map(|v| v.to_string())))
+                .child(field("Slots", s.slots.map(|v| v.to_string()))),
+        )
 }
 
 impl Editor {
-    fn header(t: Theme) -> TitleBar {
+    fn header(&self, t: &Theme) -> TitleBar {
         TitleBar::new()
-            .h(px(48.))
+            .h(px(theme::HEADER_HEIGHT))
             .bg(t.rail)
             .border_color(t.line)
             .text_color(t.ink)
             .child(
                 row()
                     .gap_2()
-                    .child(img(assets::APP_ICON).size(px(34.)).flex_shrink_0())
-                    .child(label("mimiLLMConf").text_size(px(16.))),
+                    .child(
+                        img(assets::APP_ICON)
+                            .size(px(theme::APP_ICON_SIZE))
+                            .flex_shrink_0(),
+                    )
+                    .child(label("mimiLLMConf").text_size(px(theme::FONT_SIZE_LG))),
             )
             .child(
-                t.note(concat!(
-                    "Version ",
-                    env!("APP_VERSION"),
-                    "  ·  Built ",
-                    env!("APP_BUILD_DATE"),
-                    " UTC"
-                ))
+                note(
+                    t,
+                    concat!(
+                        "Version ",
+                        env!("APP_VERSION"),
+                        "  ·  Built ",
+                        env!("APP_BUILD_DATE"),
+                        " UTC"
+                    ),
+                )
                 .pr_4(),
             )
     }
 
-    fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    fn sidebar(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         let mut rail = col()
             .gap_1()
-            .w(px(208.))
+            .w(px(theme::SIDEBAR_WIDTH))
             .flex_shrink_0()
             .h_full()
             .bg(t.rail)
@@ -220,11 +206,21 @@ impl Editor {
             );
         }
         rail.child(div().flex_1())
-            .child(t.note("Local monitoring").px_2())
-            .child(t.note("Refresh every 5 s").px_2().mb_2())
+            .child(note(t, "Local monitoring").px_2())
+            .child(
+                note(
+                    t,
+                    format!(
+                        "Refresh every {} s",
+                        llm_core::constants::MONITOR_POLL_INTERVAL_SECS
+                    ),
+                )
+                .px_2()
+                .mb_2(),
+            )
     }
 
-    fn dashboard(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    fn dashboard(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         let installed = self.snapshot.files.iter().filter_map(|f| f.bytes);
         let running = self
             .snapshot
@@ -237,26 +233,26 @@ impl Editor {
             .justify_between()
             .child(
                 div()
-                    .text_size(px(24.))
+                    .text_size(px(theme::FONT_SIZE_XXL))
                     .font_weight(FontWeight::BOLD)
                     .child("Dashboard"),
             )
-            .child(t.note(if pending {
-                "Checking…".to_string()
-            } else {
-                format!("Updated {}", self.updated)
-            }));
+            .child(note(
+                t,
+                if pending {
+                    "Checking…".to_string()
+                } else {
+                    format!("Updated {}", self.updated)
+                },
+            ));
         if pending {
             return col().child(title);
         }
         let stats = row()
-            .child(t.metric(
-                "layers",
-                "Installed models",
-                installed.clone().count().to_string(),
-            ))
-            .child(t.metric("hard-drive", "GGUF on disk", bytes(installed.sum())))
-            .child(t.metric(
+            .child(metric(t, "layers", "Installed models", installed.clone().count().to_string()))
+            .child(metric(t, "hard-drive", "GGUF on disk", bytes(installed.sum())))
+            .child(metric(
+                t,
                 "memory-stick",
                 "Server RSS",
                 if running.count() == 0 {
@@ -271,15 +267,18 @@ impl Editor {
             .child(stats)
             .child(label("Local servers").mt_2());
         if let Some(error) = &self.snapshot.discovery_error {
-            page = page.child(t.note(format!("Model inventory is incomplete: {error}")));
+            page = page.child(note(
+                t,
+                format!("Model inventory is incomplete: {error}"),
+            ));
         }
         if self.snapshot.servers.is_empty() {
-            page = page.child(t.card().p_4().child(
+            page = page.child(card(t).p_4().child(
                 "No local-qwen integration detected. Open Models to inspect local GGUF files.",
             ));
         } else {
             for server in &self.snapshot.servers {
-                let mut card = t.server(server);
+                let mut card = server_card(t, server);
                 if let Some(model) = Preset::ALL
                     .into_iter()
                     .find(|model| model.role() == server.role)
@@ -314,27 +313,28 @@ impl Editor {
                 }
                 page = page.child(card);
             }
-            page = page.child(
-                t.note("Sleeping servers keep their process running with model weights unloaded."),
-            );
+            page = page.child(note(
+                t,
+                "Sleeping servers keep their process running with model weights unloaded.",
+            ));
         }
         page.when(!self.model_status.is_empty(), |page| {
-            page.child(t.note(self.model_status.clone()))
+            page.child(note(t, self.model_status.clone()))
         })
     }
 
     pub(super) fn inventory(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let t = Theme::new(window);
-        let mut list = t.card().overflow_hidden();
+        let t = Theme::new(is_dark_mode(window));
+        let mut list = card(&t).overflow_hidden();
         if let Some(error) = &self.snapshot.discovery_error {
             list = list.child(
-                t.note(format!("Model inventory is incomplete: {error}"))
+                note(&t, format!("Model inventory is incomplete: {error}"))
                     .p_4(),
             );
         } else if self.snapshot.files.is_empty() {
             return list
                 .p_4()
-                .child(t.note("Choose a local GGUF file to add it to the list."));
+                .child(note(&t, "Choose a local GGUF file to add it to the list."));
         }
         for (index, file) in self.snapshot.files.iter().enumerate() {
             let path = file.path.clone();
@@ -361,7 +361,7 @@ impl Editor {
                             .flex_1()
                             .min_w_0()
                             .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
-                            .child(t.note(path.clone()).truncate()),
+                            .child(note(&t, path.clone()).truncate()),
                     )
                     .child(label(
                         file.bytes
@@ -381,28 +381,35 @@ impl Editor {
     }
 }
 
+pub(super) fn is_dark_mode(window: &Window) -> bool {
+    matches!(
+        window.appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
+}
+
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = Theme::new(window);
+        let t = Theme::new(is_dark_mode(window));
         let (id, body) = match self.page {
-            Page::Dashboard => ("dashboard-scroll", self.dashboard(t, cx)),
+            Page::Dashboard => ("dashboard-scroll", self.dashboard(&t, cx)),
             Page::Models => ("models-scroll", self.form(window, cx)),
             Page::Tasks => ("tasks-scroll", self.tasks(cx)),
         };
         col()
             .gap_0()
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(Self::key))
+            .on_key_down(cx.listener(Self::handle_key_event))
             .size_full()
             .text_color(t.ink)
-            .text_size(px(14.))
-            .child(Self::header(t))
+            .text_size(px(theme::FONT_SIZE_MD))
+            .child(self.header(&t))
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .child(self.sidebar(t, cx))
+                    .child(self.sidebar(&t, cx))
                     .child(
                         div()
                             .id(id)
@@ -411,7 +418,7 @@ impl Render for Editor {
                             .h_full()
                             .overflow_y_scroll()
                             .bg(t.base)
-                            .child(body.p_6().max_w(px(1020.)).mx_auto()),
+                            .child(body.p_6().max_w(px(theme::CONTENT_MAX_WIDTH)).mx_auto()),
                     ),
             )
     }

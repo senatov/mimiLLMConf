@@ -1,4 +1,6 @@
 use super::*;
+use super::dashboard::is_dark_mode;
+use theme::Theme;
 
 impl Editor {
     pub(super) fn form(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -7,29 +9,22 @@ impl Editor {
         let preview = args
             .map(|args| format!("llama-server arguments:\n{args:#?}"))
             .unwrap_or_else(|error| error);
-        let dark = matches!(
-            window.appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
-        let color = |light, night| if dark { rgba(night) } else { rgba(light) };
-        let secondary = color(0x595961ff, 0xbfbfc6ff);
-        let separator = color(0x39394026, 0xffffff22);
-        let accent = color(0x0066d6ff, 0x459fffff);
-        let surface = color(0xffffffea, 0x343437ed);
+        let dark = is_dark_mode(window);
+        let t = Theme::new(dark);
 
         let row = || div().flex().items_center().gap_3();
         let card = || {
             div()
-                .rounded(px(15.))
+                .rounded(px(theme::CARD_RADIUS))
                 .border_1()
-                .border_color(separator)
-                .bg(surface)
+                .border_color(t.separator)
+                .bg(t.surface)
                 .overflow_hidden()
         };
         let section = |text: &'static str| {
             div()
                 .pl_1()
-                .text_size(px(13.))
+                .text_size(px(theme::FONT_SIZE_SM))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text)
         };
@@ -38,8 +33,8 @@ impl Editor {
                 .id(id)
                 .rounded_full()
                 .border_1()
-                .border_color(separator)
-                .bg(surface)
+                .border_color(t.separator)
+                .bg(t.surface)
                 .shadow_sm()
                 .px_4()
                 .py_2()
@@ -51,14 +46,14 @@ impl Editor {
             .justify_between()
             .child(
                 div()
-                    .text_size(px(22.))
+                    .text_size(px(theme::FONT_SIZE_XL))
                     .font_weight(FontWeight::BOLD)
                     .child("Models"),
             )
             .child(
                 pill("choose", "Choose GGUF…")
-                    .hover(|s| s.bg(color(0xffffffff, 0x525255ff)))
-                    .on_click(cx.listener(|this, _, window, cx| this.choose(window, cx))),
+                    .hover(|s| s.bg(t.pill_hover(dark)))
+                    .on_click(cx.listener(|this, _, window, cx| this.choose_gguf_file(window, cx))),
             );
         let models = card().child(
             row()
@@ -66,7 +61,7 @@ impl Editor {
                 .py_2()
                 .child(div().flex_1().child("Model"))
                 .child(
-                    div().w(px(340.)).child(
+                    div().w(px(theme::SELECT_DROPDOWN_WIDTH)).child(
                         Select::new(&self.picker)
                             .accessibility_label("GGUF model")
                             .placeholder("Choose a GGUF file…")
@@ -77,17 +72,17 @@ impl Editor {
         let context = row()
             .id("context")
             .justify_center()
-            .w(px(100.))
+            .w(px(theme::CONTEXT_INPUT_WIDTH))
             .py_1()
-            .bg(color(0x76768012, 0x00000033))
+            .bg(t.context_input_bg(dark))
             .rounded(px(8.))
             .border_2()
-            .border_color(if self.editing { accent } else { separator })
+            .border_color(if self.editing { t.accent } else { t.separator })
             .cursor_text()
             .child(
                 div()
                     .when(self.editing && self.replace, |s| {
-                        s.bg(color(0x007aff38, 0x007aff88))
+                        s.bg(t.replace_highlight(dark))
                     })
                     .child(format!(
                         "{}{}",
@@ -112,8 +107,8 @@ impl Editor {
                 .child(div().flex_1().child("Context size"))
                 .child(
                     div()
-                        .text_color(secondary)
-                        .text_size(px(12.))
+                        .text_color(t.secondary)
+                        .text_size(px(theme::FONT_SIZE_XS))
                         .child(format!(
                             "{} – {} tokens",
                             llm_core::MIN_CONTEXT,
@@ -125,24 +120,17 @@ impl Editor {
         let output = card()
             .px_4()
             .py_3()
-            .text_size(px(13.))
-            .when(valid, |s| {
-                s.font_family(if cfg!(target_os = "macos") {
-                    "Menlo"
-                } else if cfg!(windows) {
-                    "Consolas"
-                } else {
-                    "monospace"
-                })
-            })
-            .when(!valid, |s| s.text_color(color(0xae4200ff, 0xffb56bff)))
+            .text_size(px(theme::FONT_SIZE_SM))
+            .when(valid, |s| s.font_family(t.mono_font()))
+            .when(!valid, |s| s.text_color(t.error))
             .child(preview);
+        let (primary_bg, primary_hover) = t.primary_button();
         let save = pill("save", "Save profile")
-            .when(!valid, |s| s.cursor_default().text_color(secondary))
+            .when(!valid, |s| s.cursor_default().text_color(t.secondary))
             .when(valid, |s| {
-                s.bg(rgb(0x006fe6))
+                s.bg(primary_bg)
                     .text_color(rgb(0xffffff))
-                    .hover(|s| s.bg(rgb(0x005ec9)))
+                    .hover(|s| s.bg(primary_hover))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.editing = false;
                         this.status = match this.profile.save() {
@@ -156,7 +144,7 @@ impl Editor {
             .child(
                 div()
                     .flex_1()
-                    .text_color(secondary)
+                    .text_color(t.secondary)
                     .child(self.status.clone()),
             )
             .child(save);

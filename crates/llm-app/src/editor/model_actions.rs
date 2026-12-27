@@ -43,7 +43,7 @@ impl Editor {
         cx.notify();
         cx.spawn_in(window, async move |editor, cx| {
             let confirmed = match answer {
-                Some(answer) => confirmed(answer.await.ok()),
+                Some(answer) => is_confirmation_response(answer.await.ok()),
                 None => true,
             };
             let result = if confirmed {

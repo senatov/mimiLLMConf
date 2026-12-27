@@ -40,7 +40,7 @@ impl Editor {
             .gap_4()
             .child(
                 div()
-                    .text_size(px(24.))
+                    .text_size(px(theme::FONT_SIZE_XXL))
                     .font_weight(FontWeight::BOLD)
                     .child("Tasks"),
             )
@@ -77,36 +77,9 @@ impl Editor {
             )
             .child(tasks.status.clone());
         if let Some(result) = &tasks.result {
-            let path = result.log_path.clone();
-            let title = if result.truncated {
-                "End of Build Log (64 KiB)"
-            } else {
-                "Build Log"
-            };
             page = page
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                        .child(
-                            Button::new("reveal-check-log")
-                                .label("Show Log File")
-                                .on_click(move |_, _, cx| cx.reveal_path(&path)),
-                        ),
-                )
-                .child(
-                    div()
-                        .id("check-output")
-                        .border_1()
-                        .rounded(px(8.))
-                        .p_3()
-                        .max_h(px(420.))
-                        .overflow_y_scroll()
-                        .text_size(px(12.))
-                        .child(result.output.clone()),
-                );
+                .child(self.build_log_header(result))
+                .child(self.build_log_view(result));
         }
         if !tasks.analysis.is_empty() {
             page = page
@@ -118,6 +91,37 @@ impl Editor {
                 .child(tasks.analysis.clone());
         }
         page
+    }
+
+    fn build_log_header(&self, result: &CheckResult) -> Div {
+        let path = result.log_path.clone();
+        let title = if result.truncated {
+            "End of Build Log (64 KiB)"
+        } else {
+            "Build Log"
+        };
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(
+                Button::new("reveal-check-log")
+                    .label("Show Log File")
+                    .on_click(move |_, _, cx| cx.reveal_path(&path)),
+            )
+    }
+
+    fn build_log_view(&self, result: &CheckResult) -> Stateful<Div> {
+        div()
+            .id("check-output")
+            .border_1()
+            .rounded(px(8.))
+            .p_3()
+            .max_h(px(theme::LOG_MAX_HEIGHT))
+            .overflow_y_scroll()
+            .text_size(px(theme::FONT_SIZE_XS))
+            .child(result.output.clone())
     }
 
     fn choose_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -194,7 +198,7 @@ impl Editor {
         self.tasks.busy = true;
         cx.notify();
         cx.spawn_in(window, async move |editor, cx| {
-            let confirmed = confirmed(answer.await.ok());
+            let confirmed = is_confirmation_response(answer.await.ok());
             let active = editor
                 .update_in(cx, |editor, _, cx| {
                     if confirmed {
