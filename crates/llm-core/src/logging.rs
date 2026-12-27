@@ -11,7 +11,8 @@ use std::{
     sync::OnceLock,
 };
 
-const LIMIT: u64 = 8 * 1024 * 1024;
+use crate::constants;
+
 static LOGGER: OnceLock<(Option<LoggerHandle>, Option<File>)> = OnceLock::new();
 
 fn line(out: &mut dyn Write, now: &mut DeferredNow, r: &Record, console: bool) -> io::Result<()> {
@@ -61,7 +62,11 @@ fn archive(dir: &Path, name: &str, current: &Path) -> io::Result<()> {
         }
     }
     sessions.sort();
-    for old in sessions.iter().rev().skip(10) {
+    for old in sessions
+        .iter()
+        .rev()
+        .skip(constants::LOG_SESSIONS_TO_KEEP)
+    {
         fs::remove_file(old)?;
     }
     Ok(())
@@ -97,7 +102,11 @@ fn console() -> Logger {
         .format_for_stderr(|w, t, r| line(w, t, r, true))
 }
 
-fn files(dir: &Path, name: &str, limit: u64) -> Result<(Logger, File), Box<dyn std::error::Error>> {
+fn files(
+    dir: &Path,
+    name: &str,
+    limit: u64,
+) -> Result<(Logger, File), Box<dyn std::error::Error>> {
     fs::create_dir_all(dir)?;
     let lock = File::options()
         .create(true)
@@ -135,7 +144,7 @@ fn files(dir: &Path, name: &str, limit: u64) -> Result<(Logger, File), Box<dyn s
         .rotate(
             Criterion::Size(limit),
             Naming::Numbers,
-            Cleanup::KeepLogAndCompressedFiles(1, 3),
+            Cleanup::KeepLogAndCompressedFiles(1, constants::LOG_BACKUPS_TO_KEEP),
         )
         .cleanup_in_background_thread(false);
     Ok((logger, lock))
@@ -145,7 +154,7 @@ pub fn initialize() {
     LOGGER.get_or_init(|| {
         let result = directory()
             .ok_or_else(|| io::Error::other("missing user directory").into())
-            .and_then(|dir| files(&dir, "mimiLLMConf", LIMIT))
+            .and_then(|dir| files(&dir, "mimiLLMConf", constants::LOG_SIZE_LIMIT))
             .and_then(|(logger, lock)| Ok((Some(logger.start()?), Some(lock))));
         result.unwrap_or_else(|e| {
             eprintln!("File logging unavailable: {e}");

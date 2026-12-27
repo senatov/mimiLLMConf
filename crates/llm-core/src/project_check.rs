@@ -5,9 +5,7 @@ use std::{
     process::{Command, ExitStatus, Stdio},
 };
 
-const SCRIPT: &str = "Script/check.sh";
-const DISPLAY_BYTES: u64 = 64 * 1024;
-const ANALYSIS_BYTES: usize = 12 * 1024;
+use crate::constants;
 
 #[derive(Clone)]
 pub struct ProjectCheck {
@@ -18,7 +16,7 @@ pub struct ProjectCheck {
 impl ProjectCheck {
     pub fn open(root: &Path) -> io::Result<Self> {
         let root = root.canonicalize()?;
-        let script = root.join(SCRIPT).canonicalize()?;
+        let script = root.join(constants::CHECK_SCRIPT).canonicalize()?;
         if !script.starts_with(&root) || !script.is_file() {
             return Err(io::Error::other(
                 "Script/check.sh must be a file inside the selected project",
@@ -50,14 +48,14 @@ impl ProjectCheck {
             .suffix(".log")
             .tempfile_in(log_dir)?;
         let status = Command::new("bash")
-            .arg(SCRIPT)
+            .arg(constants::CHECK_SCRIPT)
             .current_dir(&self.root)
             .stdin(Stdio::null())
             .stdout(Stdio::from(log.as_file().try_clone()?))
             .stderr(Stdio::from(log.as_file().try_clone()?))
             .status()?;
 
-        let (output, truncated) = read_tail(log.as_file_mut(), DISPLAY_BYTES)?;
+        let (output, truncated) = read_tail(log.as_file_mut(), constants::CHECK_DISPLAY_BYTES)?;
         let (_, log_path) = log.keep().map_err(|error| error.error)?;
         Ok(CheckResult {
             status,
@@ -77,7 +75,7 @@ pub struct CheckResult {
 
 impl CheckResult {
     pub fn analyze(&self) -> io::Result<String> {
-        let mut start = self.output.len().saturating_sub(ANALYSIS_BYTES);
+        let mut start = self.output.len().saturating_sub(constants::CHECK_ANALYSIS_BYTES);
         while !self.output.is_char_boundary(start) {
             start += 1;
         }
@@ -139,7 +137,7 @@ mod tests {
         let root = tempfile::tempdir()?;
         let outside = tempfile::NamedTempFile::new()?;
         fs::create_dir(root.path().join("Script"))?;
-        std::os::unix::fs::symlink(outside.path(), root.path().join(SCRIPT))?;
+        std::os::unix::fs::symlink(outside.path(), root.path().join(constants::CHECK_SCRIPT))?;
         assert!(ProjectCheck::open(root.path()).is_err());
         Ok(())
     }

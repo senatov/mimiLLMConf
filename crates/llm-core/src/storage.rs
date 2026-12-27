@@ -4,8 +4,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::constants;
+
 pub(crate) fn root() -> Option<PathBuf> {
-    std::env::home_dir().map(|home| home.join(".mimi/mimiLLMConf"))
+    std::env::home_dir().map(|home| home.join(constants::APP_DATA_DIR))
 }
 
 /// Shared location for databases. Preparing it never opens a database.

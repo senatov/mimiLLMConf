@@ -1,5 +1,7 @@
 use std::{io, path::PathBuf};
 
+use crate::constants;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Preset {
     Fast,
@@ -25,8 +27,8 @@ impl Preset {
 
     pub fn port(self) -> u16 {
         match self {
-            Self::Fast => 18081,
-            Self::Deep => 18082,
+            Self::Fast => constants::PORT_FAST,
+            Self::Deep => constants::PORT_DEEP,
         }
     }
 
@@ -83,7 +85,7 @@ impl Preset {
 pub(crate) fn root() -> io::Result<PathBuf> {
     Ok(std::env::home_dir()
         .ok_or_else(|| io::Error::other("Missing home directory"))?
-        .join(".local/share/local-qwen"))
+        .join(constants::LOCAL_QWEN_DIR))
 }
 
 #[cfg(target_os = "macos")]
@@ -108,7 +110,7 @@ pub(crate) fn analyze(prompt: &str) -> io::Result<String> {
 
     let helper = std::env::home_dir()
         .ok_or_else(|| io::Error::other("Missing home directory"))?
-        .join(".local/bin/local-qwen");
+        .join(constants::LOCAL_QWEN_BIN);
     let mut input = tempfile::tempfile()?;
     input.write_all(prompt.as_bytes())?;
     input.seek(SeekFrom::Start(0))?;

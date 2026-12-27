@@ -1,4 +1,5 @@
 //! Shared launch profile. Keep arguments separate from shell syntax.
+pub mod constants;
 pub mod local_qwen;
 mod logging;
 pub mod monitor;
@@ -8,9 +9,7 @@ pub mod storage;
 pub use log;
 use std::path::Path;
 
-pub const DEFAULT_CONTEXT: u32 = 8192;
-pub const MIN_CONTEXT: u32 = 512;
-pub const MAX_CONTEXT: u32 = 131_072;
+pub use constants::{DEFAULT_CONTEXT, MAX_CONTEXT, MIN_CONTEXT};
 
 pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, String> {
     let path = Path::new(model);
@@ -31,7 +30,7 @@ pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, String> {
         "--host",
         "127.0.0.1",
         "--port",
-        "18083",
+        &constants::PORT_PREVIEW.to_string(),
         "-m",
         model,
         "-c",

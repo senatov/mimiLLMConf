@@ -1,6 +1,8 @@
 //! Read-only inventory and local-qwen telemetry. No inference requests.
 use std::{fs, path::Path};
 
+use crate::constants;
+
 #[derive(Debug, Default)]
 pub struct Snapshot {
     pub files: Vec<ModelFile>,
@@ -145,7 +147,7 @@ mod mac {
             .proxy(None)
             .max_redirects(0)
             .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_millis(900)))
+            .timeout_global(Some(Duration::from_millis(constants::HTTP_TIMEOUT_MS)))
             .build()
             .into();
         let Ok(mut response) = agent
@@ -162,7 +164,7 @@ mod mac {
                 let Ok(bytes) = response
                     .body_mut()
                     .with_config()
-                    .limit(512 * 1024)
+                    .limit(constants::HTTP_BODY_LIMIT)
                     .read_to_vec()
                 else {
                     return State::Unavailable;

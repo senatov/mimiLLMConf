@@ -5,6 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::constants;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -16,13 +18,13 @@ pub struct Profile {
 fn path() -> Result<PathBuf> {
     Ok(crate::storage::root()
         .ok_or("Missing home directory")?
-        .join("profile.plist"))
+        .join(constants::PROFILE_FILE))
 }
 
 pub fn discover() -> std::io::Result<Vec<String>> {
     let home =
         std::env::home_dir().ok_or_else(|| std::io::Error::other("Missing home directory"))?;
-    discover_in(&home.join(".local/share/local-qwen/models"))
+    discover_in(&home.join(constants::LOCAL_QWEN_DIR).join("models"))
 }
 
 fn discover_in(directory: &Path) -> std::io::Result<Vec<String>> {
