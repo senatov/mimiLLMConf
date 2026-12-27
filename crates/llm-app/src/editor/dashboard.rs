@@ -1,4 +1,6 @@
 use super::*;
+use gpui_kit::component::{Disableable, button::Button};
+use llm_core::local_qwen::Preset;
 use llm_core::monitor::{Server, State};
 use std::path::Path;
 
@@ -189,6 +191,7 @@ impl Editor {
         for (page, name, symbol) in [
             (Page::Dashboard, "Dashboard", "layout-dashboard"),
             (Page::Models, "Models", "layers"),
+            (Page::Tasks, "Tasks", "terminal"),
         ] {
             let active = self.page == page;
             rail = rail.child(
@@ -217,7 +220,7 @@ impl Editor {
             .child(t.note("Refresh every 5 s").px_2().mb_2())
     }
 
-    fn dashboard(&self, t: Theme) -> Div {
+    fn dashboard(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let installed = self.snapshot.files.iter().filter_map(|f| f.bytes);
         let running = self
             .snapshot
@@ -272,13 +275,48 @@ impl Editor {
             ));
         } else {
             for server in &self.snapshot.servers {
-                page = page.child(t.server(server));
+                let mut card = t.server(server);
+                if let Some(model) = Preset::ALL
+                    .into_iter()
+                    .find(|model| model.role() == server.role)
+                {
+                    let busy = self.tasks.busy || self.managing_model;
+                    let installed = model.model_path().ok().is_some_and(|path| {
+                        self.snapshot
+                            .files
+                            .iter()
+                            .any(|file| file.bytes.is_some() && Path::new(&file.path) == path)
+                    });
+                    card = card.child(
+                        row()
+                            .mt_3()
+                            .child(
+                                Button::new(("stop-model", usize::from(server.port)))
+                                    .label("Stop")
+                                    .disabled(busy || server.state == State::Stopped)
+                                    .on_click(cx.listener(move |editor, _, window, cx| {
+                                        editor.manage_model(model, false, window, cx)
+                                    })),
+                            )
+                            .child(
+                                Button::new(("uninstall-model", usize::from(server.port)))
+                                    .label("Uninstall…")
+                                    .disabled(busy || !installed)
+                                    .on_click(cx.listener(move |editor, _, window, cx| {
+                                        editor.manage_model(model, true, window, cx)
+                                    })),
+                            ),
+                    );
+                }
+                page = page.child(card);
             }
             page = page.child(
                 t.note("Sleeping servers keep their process running with model weights unloaded."),
             );
         }
-        page
+        page.when(!self.model_status.is_empty(), |page| {
+            page.child(t.note(self.model_status.clone()))
+        })
     }
 
     pub(super) fn inventory(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -343,8 +381,9 @@ impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = Theme::new(window);
         let (id, body) = match self.page {
-            Page::Dashboard => ("dashboard-scroll", self.dashboard(t)),
+            Page::Dashboard => ("dashboard-scroll", self.dashboard(t, cx)),
             Page::Models => ("models-scroll", self.form(window, cx)),
+            Page::Tasks => ("tasks-scroll", self.tasks(cx)),
         };
         div()
             .track_focus(&self.focus)

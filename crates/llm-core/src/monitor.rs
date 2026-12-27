@@ -83,6 +83,7 @@ fn inventory(mut paths: Vec<String>, extra: Vec<String>) -> Vec<ModelFile> {
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
+    use crate::local_qwen::{self, Preset};
     use serde::Deserialize;
     use std::{process::Command, time::Duration};
 
@@ -202,22 +203,21 @@ mod mac {
     }
 
     pub(super) fn servers() -> Vec<Server> {
-        let Some(home) = std::env::home_dir() else {
+        let Ok(root) = local_qwen::root() else {
             return vec![];
         };
-        let root = home.join(".local/share/local-qwen");
         if !root.is_dir() {
             return vec![];
         }
         let jobs = output("/bin/launchctl", &["list"]);
         let mut listeners = None;
-        let mut servers = vec![
-            endpoint("Qwen3-1.7B-Q4_K_M", "fast", 18081),
-            endpoint("Qwen3-8B-Q4_K_M", "deep", 18082),
-        ];
-        for server in &mut servers {
+        let mut servers: Vec<_> = Preset::ALL
+            .into_iter()
+            .map(|model| endpoint(model.name(), model.role(), model.port()))
+            .collect();
+        for (model, server) in Preset::ALL.into_iter().zip(&mut servers) {
             let Some(list) = &jobs else { continue };
-            let label = format!("local.senat.qwen.{}", server.role);
+            let label = model.label();
             let pid = list
                 .lines()
                 .find(|line| line.split_whitespace().last() == Some(label.as_str()))

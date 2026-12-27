@@ -1,5 +1,7 @@
 mod dashboard;
 mod form;
+mod model_actions;
+mod tasks;
 use llm_core::monitor::Snapshot;
 use std::time::Duration;
 
@@ -7,6 +9,7 @@ use std::time::Duration;
 enum Page {
     Dashboard,
     Models,
+    Tasks,
 }
 
 use crate::model_picker::{Model, items};
@@ -30,6 +33,9 @@ struct Editor {
     editing: bool,
     replace: bool,
     status: String,
+    tasks: tasks::Tasks,
+    managing_model: bool,
+    model_status: String,
 }
 
 pub fn run() {
@@ -103,6 +109,9 @@ pub fn run() {
                             editing: false,
                             replace: false,
                             status,
+                            tasks: tasks::Tasks::new(window, cx),
+                            managing_model: false,
+                            model_status: String::new(),
                         }
                     })
                 },
@@ -110,6 +119,11 @@ pub fn run() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+}
+
+fn confirmed(choice: Option<usize>) -> bool {
+    // GPUI's AppKit backend can return the NSAlert button response directly.
+    choice == Some(1) || (cfg!(target_os = "macos") && choice == Some(1001))
 }
 
 impl Editor {

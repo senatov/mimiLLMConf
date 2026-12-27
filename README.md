@@ -3,7 +3,7 @@
 Monitor local Qwen servers on macOS, browse GGUF files and preview
 `llama-server` arguments before loading a model into memory.
 
-One **Rust / GPUI editor** targets macOS, Windows 11 and Linux. It saves one profile. The **command-line tool** prints
+One **Rust / GPUI editor** targets macOS, Windows 11 and Linux. It saves one profile and runs confirmed project checks. The **command-line tool** prints
 a preview on macOS, Linux and Windows. Both work without a running server
 and leave your existing `local-qwen` configuration untouched.
 
@@ -45,7 +45,9 @@ The app matches the job PID to a loopback `llama-server` listener before
 using the local key in `~/.local/share/local-qwen/key` for `GET /props`.
 It checks the returned model path and reports sleep state, context and
 slots. Process CPU and RSS come from `ps`. Polling leaves sleeping models
-asleep. The app sends no prompts and starts or stops no servers.
+asleep. The dashboard can stop either managed service or uninstall its GGUF after
+confirmation. Uninstall stops the service and deletes the named file. Files
+selected from other folders are outside this action.
 Windows and Linux support file inventory and profiles only.
 
 #### Models
@@ -62,6 +64,18 @@ select it or use the profile controls below.
 The preview on port 18083 is independent of the two running-service
 profiles. Saving does not reconfigure those services. Only the selected
 external path persists when you save the profile.
+
+#### Tasks
+
+1. Choose a trusted project folder containing `Script/check.sh`.
+2. Enter **check build** and confirm the displayed command.
+3. Review the exit status, log and local Qwen analysis.
+
+The check runs in the selected project with Bash. The full log is saved in
+`~/.mimi/mimiLLMConf/Logs/Checks/`. On macOS, the app sends an excerpt through
+`~/.local/bin/local-qwen deep`, which can start the local 8B service on demand.
+The log remains available if analysis fails. Windows and Linux can run the
+check with Bash installed.
 
 ### Command-line preview
 
@@ -80,8 +94,8 @@ llama-server arguments: ["--offline", "--host", "127.0.0.1", "--port", "18083", 
 
 The editor also displays the arguments as a list, preserving spaces and quotes in paths.
 
-The preview targets the loopback address `127.0.0.1:18083`. Neither tool
-starts a server or loads weights. Validation checks that the file exists,
+The preview targets the loopback address `127.0.0.1:18083`. Generating a preview
+does not start the server or load weights. Validation checks that the file exists,
 has a `.gguf` extension and the context is between 512 and 131,072 tokens.
 It cannot tell whether the model is valid or fits in memory.
 

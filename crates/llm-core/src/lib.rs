@@ -1,7 +1,9 @@
 //! Shared launch profile. Keep arguments separate from shell syntax.
+pub mod local_qwen;
 mod logging;
 pub mod monitor;
 pub mod profile;
+pub mod project_check;
 pub mod storage;
 pub use log;
 use std::path::Path;
