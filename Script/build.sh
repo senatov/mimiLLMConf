@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+source Script/rust-env.sh
 mode=${1:-debug}
 export MACOSX_DEPLOYMENT_TARGET=14.0
 case "$mode" in
@@ -10,12 +10,25 @@ case "$mode" in
 esac
 profile=$mode
 [[ $mode != debug ]] || profile=dev
-cargo build --workspace --locked --profile "$profile"
-[[ $(uname) == Darwin ]] || exit 0
+if [[ $(uname) != Darwin ]]; then
+  cargo build --workspace --locked --profile "$profile"
+  exit
+fi
+artifact=$(cargo build --locked -p llm-app --bin llm-app --profile "$profile" \
+  --message-format=json-render-diagnostics | python3 -c '
+import json
+import sys
+
+for line in sys.stdin:
+    message = json.loads(line)
+    if message.get("reason") == "compiler-artifact" and message.get("executable"):
+        print(message["executable"])
+')
+[[ -f "$artifact" ]] || { echo "Cargo did not report an llm-app executable" >&2; exit 1; }
 bundle=dist/$mode/mimiLLMConf.app
 mkdir -p "$bundle/Contents/MacOS"
 exe="$bundle/Contents/MacOS/mimiLLMConf"
-cp "target/$mode/llm-app" "$exe.new"
+cp "$artifact" "$exe.new"
 mv -f "$exe.new" "$exe"
 cp macos/Info.plist "$bundle/Contents/"
 codesign --force --sign - "$bundle"

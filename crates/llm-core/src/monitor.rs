@@ -4,6 +4,7 @@ use std::{fs, path::Path};
 #[derive(Debug, Default)]
 pub struct Snapshot {
     pub files: Vec<ModelFile>,
+    pub discovery_error: Option<String>,
     pub servers: Vec<Server>,
 }
 
@@ -44,12 +45,20 @@ pub struct Process {
 
 impl Snapshot {
     pub fn collect(extra: Vec<String>) -> Self {
-        let files = inventory(crate::profile::discover(), extra);
+        let (paths, discovery_error) = match crate::profile::discover() {
+            Ok(paths) => (paths, None),
+            Err(error) => (Vec::new(), Some(error.to_string())),
+        };
+        let files = inventory(paths, extra);
         #[cfg(target_os = "macos")]
         let servers = mac::servers();
         #[cfg(not(target_os = "macos"))]
         let servers = Vec::new();
-        Self { files, servers }
+        Self {
+            files,
+            discovery_error,
+            servers,
+        }
     }
 }
 

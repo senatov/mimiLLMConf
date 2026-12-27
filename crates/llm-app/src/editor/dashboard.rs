@@ -263,6 +263,9 @@ impl Editor {
             .child(title)
             .child(stats)
             .child(label("Local servers").mt_2());
+        if let Some(error) = &self.snapshot.discovery_error {
+            page = page.child(t.note(format!("Model inventory is incomplete: {error}")));
+        }
         if self.snapshot.servers.is_empty() {
             page = page.child(t.card().p_4().child(
                 "No local-qwen integration detected. Open Models to inspect local GGUF files.",
@@ -281,7 +284,12 @@ impl Editor {
     pub(super) fn inventory(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = Theme::new(window);
         let mut list = t.card().overflow_hidden();
-        if self.snapshot.files.is_empty() {
+        if let Some(error) = &self.snapshot.discovery_error {
+            list = list.child(
+                t.note(format!("Model inventory is incomplete: {error}"))
+                    .p_4(),
+            );
+        } else if self.snapshot.files.is_empty() {
             return list
                 .p_4()
                 .child(t.note("Choose a local GGUF file to add it to the list."));
@@ -319,9 +327,7 @@ impl Editor {
                             .unwrap_or_else(|| "Unavailable".into()),
                     ))
                     .on_click(cx.listener(move |editor, _, window, cx| {
-                        editor.profile.model = path.clone();
-                        editor.editing = false;
-                        editor.status.clear();
+                        editor.select_model(path.clone());
                         editor
                             .picker
                             .update(cx, |state, cx| state.set_selected_value(&path, window, cx));

@@ -6,17 +6,23 @@ pub mod storage;
 pub use log;
 use std::path::Path;
 
-pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, &'static str> {
+pub const DEFAULT_CONTEXT: u32 = 8192;
+pub const MIN_CONTEXT: u32 = 512;
+pub const MAX_CONTEXT: u32 = 131_072;
+
+pub fn server_args(model: &str, context: u32) -> Result<Vec<String>, String> {
     let path = Path::new(model);
     if !path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
         || !path.is_file()
     {
-        return Err("Select an existing GGUF file");
+        return Err("Select an existing GGUF file".into());
     }
-    if !(512..=131072).contains(&context) {
-        return Err("Context must be between 512 and 131072 tokens");
+    if !(MIN_CONTEXT..=MAX_CONTEXT).contains(&context) {
+        return Err(format!(
+            "Context must be between {MIN_CONTEXT} and {MAX_CONTEXT} tokens"
+        ));
     }
     Ok([
         "--offline",

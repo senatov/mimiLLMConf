@@ -11,7 +11,10 @@ and leave your existing `local-qwen` configuration untouched.
 
 ## Quick start
 
-Install stable Rust with Cargo and the platform build tools.
+Install Rust through rustup and install the platform build tools. The repository
+pins Rust 1.101.0 with Cargo, rustfmt and Clippy. Use the rustup Cargo proxy
+when running Cargo commands directly. If another Cargo comes first on your
+PATH, run `source Script/rust-env.sh` from the checkout in Bash or Zsh.
 
 - macOS 14+ — Apple developer tools with the macOS SDK.
 - Windows 11 — MSVC Rust toolchain, Visual Studio C++ Build Tools and Windows SDK.
@@ -75,6 +78,8 @@ The CLI prints each argument separately so paths containing spaces stay intact.
 llama-server arguments: ["--offline", "--host", "127.0.0.1", "--port", "18083", "-m", "example.gguf", "-c", "8192", "-np", "1", "--sleep-idle-seconds", "60"]
 ```
 
+The editor also displays the arguments as a list, preserving spaces and quotes in paths.
+
 The preview targets the loopback address `127.0.0.1:18083`. Neither tool
 starts a server or loads weights. Validation checks that the file exists,
 has a `.gguf` extension and the context is between 512 and 131,072 tokens.
@@ -85,9 +90,10 @@ It cannot tell whether the model is valid or fits in memory.
 ### IntelliJ IDEA
 
 Open this directory. Enable Shell Script and the JetBrains Rust plugin for
-Cargo navigation. Run the Cargo target `llm-app` without arguments
-to open the editor. Passing a GGUF path selects the CLI preview.
-Install rustfmt and Clippy for local checks. The scripts below use Bash.
+Cargo navigation. Select the rustup proxy directory as the Rust toolchain
+location if the IDE uses a standalone Rust installation. Run the Cargo target
+`llm-app` without arguments to open the editor. Passing a GGUF path selects the
+CLI preview. The scripts below use Bash.
 
 | Script action  | Terminal equivalent |
 |----------------|---------------------|
@@ -100,6 +106,7 @@ Install rustfmt and Clippy for local checks. The scripts below use Bash.
 The first build fetches GPUI 0.3.0 and [GPUI Kit](https://github.com/longbridge/gpui-kit)
 1.1.0 (Apache-2.0). The model dropdown uses GPUI Component’s Select
 with bundled [Lucide icons](https://lucide.dev/license).
+Packaging the macOS bundle requires Python 3 to read Cargo’s executable path.
 The macOS bundle targets macOS 14.
 Debug and release bundles are under dist/debug and dist/release.
 

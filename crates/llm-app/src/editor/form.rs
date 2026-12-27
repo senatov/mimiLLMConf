@@ -5,22 +5,8 @@ impl Editor {
         let args = self.profile.arguments();
         let valid = args.is_ok();
         let preview = args
-            .map(|args| {
-                let mut text = String::from("llama-server");
-                for arg in args {
-                    text.push_str(match arg.as_str() {
-                        "-m" | "-c" => "\n  ",
-                        _ => " ",
-                    });
-                    if arg.contains(' ') {
-                        text.push_str(&format!("\"{arg}\""));
-                    } else {
-                        text.push_str(&arg);
-                    }
-                }
-                text
-            })
-            .unwrap_or_else(String::from);
+            .map(|args| format!("llama-server arguments:\n{args:#?}"))
+            .unwrap_or_else(|error| error);
         let dark = matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
@@ -128,7 +114,11 @@ impl Editor {
                     div()
                         .text_color(secondary)
                         .text_size(px(12.))
-                        .child("512 – 131,072 tokens"),
+                        .child(format!(
+                            "{} – {} tokens",
+                            llm_core::MIN_CONTEXT,
+                            llm_core::MAX_CONTEXT
+                        )),
                 )
                 .child(context),
         );

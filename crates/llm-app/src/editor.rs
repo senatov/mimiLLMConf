@@ -60,7 +60,7 @@ pub fn run() {
                             .detach();
                         let focus = cx.focus_handle();
                         focus.focus(window, cx);
-                        let mut models = discover();
+                        let mut models = discover().unwrap_or_default();
                         let mut status = String::new();
                         let profile = Profile::load()
                             .unwrap_or_else(|e| {
@@ -69,7 +69,7 @@ pub fn run() {
                             })
                             .unwrap_or_else(|| Profile {
                                 model: models.first().cloned().unwrap_or_default(),
-                                context: "8192".into(),
+                                context: llm_core::DEFAULT_CONTEXT.to_string(),
                             });
                         if !profile.model.is_empty() && !models.contains(&profile.model) {
                             models.push(profile.model.clone());
@@ -84,9 +84,7 @@ pub fn run() {
                             &picker,
                             |this: &mut Editor, _, event: &SelectEvent<Vec<Model>>, cx| {
                                 if let SelectEvent::Confirm(Some(path)) = event {
-                                    this.profile.model = path.clone();
-                                    this.editing = false;
-                                    this.status.clear();
+                                    this.select_model(path.clone());
                                     cx.notify();
                                 }
                             },
@@ -115,6 +113,12 @@ pub fn run() {
 }
 
 impl Editor {
+    fn select_model(&mut self, path: String) {
+        self.profile.model = path;
+        self.editing = false;
+        self.status.clear();
+    }
+
     fn poll(window: &Window, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -179,12 +183,11 @@ impl Editor {
                                 this.models.push(path.into());
                                 this.manual.push(path.into());
                             }
-                            this.profile.model = path.into();
+                            this.select_model(path.into());
                             this.picker.update(cx, |state, cx| {
                                 state.set_items(items(&this.models), window, cx);
                                 state.set_selected_value(&this.profile.model, window, cx);
                             });
-                            this.status.clear();
                         } else {
                             this.status = "Choose a UTF-8 path".into();
                         }

@@ -19,24 +19,38 @@ fn path() -> Result<PathBuf> {
         .join("profile.plist"))
 }
 
-pub fn discover() -> Vec<String> {
-    let Some(home) = std::env::home_dir() else {
-        return vec![];
+pub fn discover() -> std::io::Result<Vec<String>> {
+    let home =
+        std::env::home_dir().ok_or_else(|| std::io::Error::other("Missing home directory"))?;
+    discover_in(&home.join(".local/share/local-qwen/models"))
+}
+
+fn discover_in(directory: &Path) -> std::io::Result<Vec<String>> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return if directory.try_exists()? {
+                Err(error)
+            } else {
+                Ok(Vec::new())
+            };
+        }
+        Err(error) => return Err(error),
     };
-    let mut files: Vec<_> = fs::read_dir(home.join(".local/share/local-qwen/models"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|file| file.path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
-                && path.is_file()
-        })
-        .filter_map(|path| path.into_os_string().into_string().ok())
-        .collect();
+    let mut files = Vec::new();
+    for entry in entries {
+        let path = entry?.path();
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("gguf"))
+            && path.is_file()
+            && let Ok(path) = path.into_os_string().into_string()
+        {
+            files.push(path);
+        }
+    }
     files.sort();
-    files
+    Ok(files)
 }
 
 impl Profile {
@@ -61,7 +75,7 @@ impl Profile {
             if let Some(model) = read("model") {
                 let profile = Self {
                     model,
-                    context: read("context").unwrap_or_else(|| "8192".into()),
+                    context: read("context").unwrap_or_else(|| crate::DEFAULT_CONTEXT.to_string()),
                 };
                 profile.write(&file)?;
                 return Ok(Some(profile));
@@ -70,7 +84,7 @@ impl Profile {
         Ok(None)
     }
 
-    pub fn arguments(&self) -> std::result::Result<Vec<String>, &'static str> {
+    pub fn arguments(&self) -> std::result::Result<Vec<String>, String> {
         crate::server_args(&self.model, self.context.parse().unwrap_or_default())
     }
 
@@ -102,6 +116,16 @@ pub fn self_test() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn distinguishes_missing_model_directory_from_scan_failure() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let models = directory.path().join("models");
+        assert!(discover_in(&models)?.is_empty());
+        fs::write(&models, b"not a directory")?;
+        assert!(discover_in(&models).is_err());
+        Ok(())
+    }
+
     #[test]
     fn replaces_xml_preserving_string_fields() {
         let dir = tempfile::tempdir().unwrap();

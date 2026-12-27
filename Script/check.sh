@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+source Script/rust-env.sh
 check() {
   cargo fmt --manifest-path "$1" --all -- --check
   cargo clippy --locked --manifest-path "$1" --workspace --all-targets -- -D warnings
