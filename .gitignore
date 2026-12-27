@@ -29,6 +29,8 @@
 !/crates/*/
 !/crates/*/Cargo.toml
 !/crates/*/build.rs
+!/crates/llm-app/assets/
+!/crates/llm-app/assets/AppIcon.png
 !/crates/*/src/
 !/crates/*/src/**/
 !/crates/*/src/**/*.rs

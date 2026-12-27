@@ -158,6 +158,32 @@ impl Theme {
 }
 
 impl Editor {
+    fn header(t: Theme) -> Div {
+        row()
+            .h(px(64.))
+            .flex_shrink_0()
+            .px_5()
+            .text_color(t.ink)
+            .bg(t.rail)
+            .border_b_1()
+            .border_color(t.line)
+            .child(img(assets::APP_ICON).size(px(44.)).flex_shrink_0())
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(17.))
+                    .child("mimiLLMConf"),
+            )
+            .child(t.note(concat!(
+                "Version ",
+                env!("CARGO_PKG_VERSION"),
+                "  ·  Built ",
+                env!("APP_BUILD_DATE"),
+                " UTC"
+            )))
+    }
+
     fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let mut rail = col()
             .gap_1()
@@ -167,27 +193,7 @@ impl Editor {
             .bg(t.rail)
             .p_3()
             .border_r_1()
-            .border_color(t.line)
-            .child(
-                row()
-                    .px_2()
-                    .py_4()
-                    .gap_2()
-                    .child(
-                        div()
-                            .p_2()
-                            .rounded(px(10.))
-                            .bg(rgb(0x087aff))
-                            .text_color(rgb(0xffffff))
-                            .child(icon("activity").text_color(rgb(0xffffff))),
-                    )
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(16.))
-                            .child("mimiLLMConf"),
-                    ),
-            );
+            .border_color(t.line);
         for (page, name, symbol) in [
             (Page::Dashboard, "Dashboard", "layout-dashboard"),
             (Page::Models, "Models", "layers"),
@@ -385,23 +391,30 @@ impl Render for Editor {
             Page::Models => ("models-scroll", self.form(window, cx)),
             Page::Tasks => ("tasks-scroll", self.tasks(cx)),
         };
-        div()
+        col()
+            .gap_0()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            .flex()
             .size_full()
             .text_color(t.ink)
             .text_size(px(14.))
-            .child(self.sidebar(t, cx))
+            .child(Self::header(t))
             .child(
                 div()
-                    .id(id)
+                    .flex()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_y_scroll()
-                    .bg(t.base)
-                    .child(body.p_6().max_w(px(1020.)).mx_auto()),
+                    .min_h_0()
+                    .child(self.sidebar(t, cx))
+                    .child(
+                        div()
+                            .id(id)
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .overflow_y_scroll()
+                            .bg(t.base)
+                            .child(body.p_6().max_w(px(1020.)).mx_auto()),
+                    ),
             )
     }
 }

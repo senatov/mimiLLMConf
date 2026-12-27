@@ -1,3 +1,4 @@
+mod assets;
 mod dashboard;
 mod form;
 mod model_actions;
@@ -40,7 +41,7 @@ struct Editor {
 
 pub fn run() {
     gpui_platform::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(assets::AppAssets)
         .run(|cx| {
             gpui_kit::init(cx);
             cx.on_window_closed(|cx, _| cx.quit()).detach();

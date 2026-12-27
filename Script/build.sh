@@ -26,7 +26,19 @@ for line in sys.stdin:
 ')
 [[ -f "$artifact" ]] || { echo "Cargo did not report an llm-app executable" >&2; exit 1; }
 bundle=dist/$mode/mimiLLMConf.app
-mkdir -p "$bundle/Contents/MacOS"
+resources="$bundle/Contents/Resources"
+mkdir -p "$bundle/Contents/MacOS" "$resources"
+icon_work=$(mktemp -d)
+trap 'rm -rf "$icon_work"' EXIT
+iconset="$icon_work/AppIcon.iconset"
+mkdir "$iconset"
+icon_source=crates/llm-app/assets/AppIcon.png
+for size in 16 32 128 256 512; do
+  sips -z "$size" "$size" "$icon_source" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+  retina=$((size * 2))
+  sips -z "$retina" "$retina" "$icon_source" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil --convert icns --output "$resources/AppIcon.icns" "$iconset"
 exe="$bundle/Contents/MacOS/mimiLLMConf"
 cp "$artifact" "$exe.new"
 mv -f "$exe.new" "$exe"

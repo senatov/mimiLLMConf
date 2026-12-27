@@ -5,6 +5,8 @@
         <string>mimiLLMConf</string>
         <key>CFBundleName</key>
         <string>mimiLLMConf</string>
+        <key>CFBundleIconFile</key>
+        <string>AppIcon.icns</string>
         <key>CFBundleIdentifier</key>
         <string>com.senatov.mimiLLMConf</string>
         <key>CFBundlePackageType</key>
