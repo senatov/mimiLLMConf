@@ -173,7 +173,7 @@ impl Editor {
             .child(
                 t.note(concat!(
                     "Version ",
-                    env!("CARGO_PKG_VERSION"),
+                    env!("APP_VERSION"),
                     "  ·  Built ",
                     env!("APP_BUILD_DATE"),
                     " UTC"

@@ -123,7 +123,7 @@ with bundled [Lucide icons](https://lucide.dev/license).
 Packaging the macOS bundle requires Python 3 to read Cargo’s executable path.
 The macOS bundle targets macOS 14. The cat silhouette is embedded as SVG in the
 cross-platform title bar and converted to ICNS during macOS packaging. The bar
-shows the Cargo package version and the build date in UTC.
+shows the four-part application version from `VERSION` and the build date in UTC.
 Debug and release bundles are under dist/debug and dist/release.
 
 ## Local files and logging
@@ -166,8 +166,13 @@ and SHA-256. These are development artifacts. Public distribution still
 needs a license decision, dependency notices, Developer ID signing and
 notarization for direct macOS downloads.
 
-On macOS, after pushing a clean commit to main, authenticate GitHub CLI
-and run `Script/github.sh --draft` to create a draft at that exact commit
-in senatov/mimiLLMConf. The tag comes from CFBundleShortVersionString.
-Keep the Cargo and bundle versions aligned. Review the draft separately.
-No script pushes the branch or publishes a release automatically.
+After pushing the intended revision to `main`, authenticate GitHub CLI and
+run `Script/github.sh --draft`. You can also start **Deploy macOS draft**
+from GitHub Actions. The workflow increments the fourth component in
+`VERSION`, runs the checks, builds the macOS package, pushes the version
+commit, and attaches the package and checksum to a draft tagged
+`vMAJOR.MINOR.PATCH.BUILD`. A rerun of the same workflow reuses its reserved
+version. Publishing the draft is a separate step.
+
+macOS stores the first three components in `CFBundleShortVersionString` and
+the build number in `CFBundleVersion`. The app and GitHub release show all four.

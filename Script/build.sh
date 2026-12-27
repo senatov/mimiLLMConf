@@ -44,6 +44,10 @@ exe="$bundle/Contents/MacOS/mimiLLMConf"
 cp "$artifact" "$exe.new"
 mv -f "$exe.new" "$exe"
 cp macos/Info.plist "$bundle/Contents/"
+version=$(cat VERSION)
+plist="$bundle/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "${version%.*}" "$plist"
+plutil -replace CFBundleVersion -string "${version##*.}" "$plist"
 codesign --force --sign - "$bundle"
 minimum=$(xcrun vtool -show-build "$bundle/Contents/MacOS/mimiLLMConf" | awk '/minos/ {print $2}')
 [[ "$minimum" == "$MACOSX_DEPLOYMENT_TARGET" ]] || { echo "Unexpected macOS target: $minimum" >&2; exit 1; }

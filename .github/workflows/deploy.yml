@@ -1,0 +1,23 @@
+name: Deploy macOS draft
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-draft-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: rustup toolchain install 1.101.0 --profile minimal --component clippy,rustfmt
+      - run: Script/deploy.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
