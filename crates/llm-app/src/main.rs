@@ -11,13 +11,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if args == ["--self-test"] {
-        return if llm_core::server_args("", DEFAULT_CONTEXT).is_err()
-            && llm_core::profile::self_test()
-        {
-            ExitCode::SUCCESS
-        } else {
-            ExitCode::FAILURE
-        };
+        return run_self_test();
     }
     llm_core::log::info!("CLI preview started");
     let result = match args.as_slice() {
@@ -35,5 +29,15 @@ fn main() -> ExitCode {
             llm_core::log::error!("{message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn run_self_test() -> ExitCode {
+    let server_args_invalid = llm_core::server_args("", DEFAULT_CONTEXT).is_err();
+    let profile_ok = llm_core::profile::self_test();
+    if server_args_invalid && profile_ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
