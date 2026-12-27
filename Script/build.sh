@@ -32,7 +32,8 @@ icon_work=$(mktemp -d)
 trap 'rm -rf "$icon_work"' EXIT
 iconset="$icon_work/AppIcon.iconset"
 mkdir "$iconset"
-icon_source=crates/llm-app/assets/AppIcon.png
+icon_source="$icon_work/AppIcon.png"
+sips -s format png crates/llm-app/assets/AppIcon.svg --out "$icon_source" >/dev/null
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" "$icon_source" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   retina=$((size * 2))

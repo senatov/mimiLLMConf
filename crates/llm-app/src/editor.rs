@@ -16,7 +16,7 @@ enum Page {
 use crate::model_picker::{Model, items};
 use gpui::{prelude::*, *};
 use gpui_kit::component::{
-    IndexPath,
+    IndexPath, TitleBar,
     select::{Select, SelectEvent, SelectState},
 };
 use llm_core::profile::{Profile, discover};
@@ -57,7 +57,12 @@ pub fn run() {
                     },
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(814.), px(510.))),
-                    ..Default::default()
+                    titlebar: Some(TitlebarOptions {
+                        traffic_light_position: Some(point(px(12.), px(17.))),
+                        ..TitleBar::title_bar_options()
+                    }),
+                    window_decorations: Some(WindowDecorations::Client),
+                    ..TitleBar::window_options()
                 },
                 cx,
                 |window, cx| {

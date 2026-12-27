@@ -1,6 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=src");
-    println!("cargo:rerun-if-changed=assets/AppIcon.png");
+    println!("cargo:rerun-if-changed=assets/AppIcon.svg");
     println!("cargo:rerun-if-changed=Cargo.toml");
     println!("cargo:rerun-if-changed=../../Cargo.lock");
     println!(

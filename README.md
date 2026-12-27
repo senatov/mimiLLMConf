@@ -121,8 +121,8 @@ The first build fetches GPUI 0.3.0 and [GPUI Kit](https://github.com/longbridge/
 1.1.0 (Apache-2.0). The model dropdown uses GPUI Component’s Select
 with bundled [Lucide icons](https://lucide.dev/license).
 Packaging the macOS bundle requires Python 3 to read Cargo’s executable path.
-The macOS bundle targets macOS 14. The source icon is embedded in the
-cross-platform header and converted to ICNS during macOS packaging. The header
+The macOS bundle targets macOS 14. The cat silhouette is embedded as SVG in the
+cross-platform title bar and converted to ICNS during macOS packaging. The bar
 shows the Cargo package version and the build date in UTC.
 Debug and release bundles are under dist/debug and dist/release.
 

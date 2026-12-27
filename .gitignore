@@ -30,7 +30,7 @@
 !/crates/*/Cargo.toml
 !/crates/*/build.rs
 !/crates/llm-app/assets/
-!/crates/llm-app/assets/AppIcon.png
+!/crates/llm-app/assets/AppIcon.svg
 !/crates/*/src/
 !/crates/*/src/**/
 !/crates/*/src/**/*.rs

@@ -158,30 +158,28 @@ impl Theme {
 }
 
 impl Editor {
-    fn header(t: Theme) -> Div {
-        row()
-            .h(px(64.))
-            .flex_shrink_0()
-            .px_5()
-            .text_color(t.ink)
+    fn header(t: Theme) -> TitleBar {
+        TitleBar::new()
+            .h(px(48.))
             .bg(t.rail)
-            .border_b_1()
             .border_color(t.line)
-            .child(img(assets::APP_ICON).size(px(44.)).flex_shrink_0())
+            .text_color(t.ink)
             .child(
-                div()
-                    .flex_1()
-                    .font_weight(FontWeight::BOLD)
-                    .text_size(px(17.))
-                    .child("mimiLLMConf"),
+                row()
+                    .gap_2()
+                    .child(img(assets::APP_ICON).size(px(34.)).flex_shrink_0())
+                    .child(label("mimiLLMConf").text_size(px(16.))),
             )
-            .child(t.note(concat!(
-                "Version ",
-                env!("CARGO_PKG_VERSION"),
-                "  ·  Built ",
-                env!("APP_BUILD_DATE"),
-                " UTC"
-            )))
+            .child(
+                t.note(concat!(
+                    "Version ",
+                    env!("CARGO_PKG_VERSION"),
+                    "  ·  Built ",
+                    env!("APP_BUILD_DATE"),
+                    " UTC"
+                ))
+                .pr_4(),
+            )
     }
 
     fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
